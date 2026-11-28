@@ -3,35 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EXAMORA – स्टूडेंट डैशबोर्ड एवं ऐप पोर्टल</title>
+    <title>EXAMORA – स्टूडेंट डैशबोर्ड</title>
 
-    <!-- सुंदर हिंदी और आधुनिक अंग्रेजी फ़ॉन्ट्स -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
 
     <style>
-        /* ================= प्रीमियम ऐप-थीम वेरिएबल्स (No Pure Black) ================= */
         :root {
-            --bg-app: #f1f5fb;
+            --bg-main: #f3f6fc;
             --bg-card: #ffffff;
             --bg-soft: #eef4ff;
-            --sidebar-bg: #152038;
+            --sidebar-bg: #162038;
             --sidebar-hover: #223254;
             --royal-blue: #2563eb;
             --violet-accent: #7c3aed;
             --text-dark: #131c31;
             --text-muted: #55657d;
-            --border-subtle: #e2e8f0;
+            --border-color: #e2e8f0;
             --success: #10b981;
             --warning: #f59e0b;
             --danger: #ef4444;
-            --blue-glow: rgba(37, 99, 235, 0.38);
-            --violet-glow: rgba(124, 58, 237, 0.32);
-            --radius-md: 14px;
-            --radius-lg: 20px;
-            --shadow-card: 0 12px 30px -8px rgba(19, 28, 49, 0.08);
-            --shadow-float: 0 18px 40px -10px rgba(37, 99, 235, 0.16);
+            --blue-glow: rgba(37, 99, 235, 0.36);
+            --violet-glow: rgba(124, 58, 237, 0.3);
+            --radius-md: 12px;
+            --radius-lg: 18px;
         }
 
         * {
@@ -42,79 +38,13 @@
 
         body {
             font-family: 'Noto Sans Devanagari', 'Plus Jakarta Sans', sans-serif;
-            background-color: var(--bg-app);
+            background-color: var(--bg-main);
             color: var(--text-dark);
-            line-height: 1.65;
+            line-height: 1.6;
             overflow-x: hidden;
         }
 
-        h1, h2, h3, h4, .brand-font {
-            font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
-        }
-
-        /* ================= सुंदर ऐप-स्टाइल लोडिंग पॉपअप ================= */
-        #appLoadingPopup {
-            position: fixed;
-            inset: 0;
-            background: rgba(19, 28, 49, 0.45);
-            backdrop-filter: blur(8px);
-            -webkit-backdrop-filter: blur(8px);
-            z-index: 4000;
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 20px;
-        }
-
-        #appLoadingPopup.show {
-            display: flex;
-            animation: fadePopup 0.22s ease;
-        }
-
-        @keyframes fadePopup {
-            from { opacity: 0; transform: scale(0.95); }
-            to { opacity: 1; transform: scale(1); }
-        }
-
-        .loading-popup-card {
-            background: #ffffff;
-            border-radius: 24px;
-            padding: 28px 34px;
-            max-width: 340px;
-            width: 100%;
-            text-align: center;
-            box-shadow: 0 25px 60px rgba(19, 28, 49, 0.25);
-            border: 1px solid rgba(255, 255, 255, 0.9);
-        }
-
-        .loader-ring {
-            width: 54px;
-            height: 54px;
-            margin: 0 auto 16px;
-            border-radius: 50%;
-            border: 4px solid #e2e8f0;
-            border-top-color: var(--royal-blue);
-            border-right-color: var(--violet-accent);
-            animation: spinRing 0.85s linear infinite;
-        }
-
-        @keyframes spinRing {
-            to { transform: rotate(360deg); }
-        }
-
-        .loading-popup-title {
-            font-size: 17px;
-            font-weight: 800;
-            color: var(--text-dark);
-            margin-bottom: 4px;
-        }
-
-        .loading-popup-sub {
-            font-size: 13px;
-            color: var(--text-muted);
-        }
-
-        /* ================= चमकने वाले क्लिकेबल बटन्स (Glowing Buttons) ================= */
+        /* चमकने वाले क्लिकेबल बटन */
         .glow-btn {
             position: relative;
             overflow: hidden;
@@ -125,14 +55,14 @@
             background: linear-gradient(135deg, var(--royal-blue), var(--violet-accent));
             color: #ffffff;
             border: none;
-            padding: 11px 20px;
-            border-radius: 12px;
+            padding: 10px 18px;
+            border-radius: 10px;
             font-family: inherit;
-            font-size: 14.5px;
+            font-size: 14px;
             font-weight: 700;
             cursor: pointer;
             text-decoration: none;
-            box-shadow: 0 6px 18px var(--blue-glow), 0 0 10px var(--violet-glow);
+            box-shadow: 0 4px 15px var(--blue-glow), 0 0 8px var(--violet-glow);
             transition: transform 0.2s ease, box-shadow 0.2s ease;
         }
 
@@ -145,10 +75,10 @@
             height: 100%;
             background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.45), transparent);
             transform: skewX(-25deg);
-            animation: shineSweep 3.5s infinite;
+            animation: btnShine 3.5s infinite;
         }
 
-        @keyframes shineSweep {
+        @keyframes btnShine {
             0% { left: -100%; }
             35% { left: 160%; }
             100% { left: 160%; }
@@ -156,7 +86,7 @@
 
         .glow-btn:hover:not(:disabled) {
             transform: translateY(-2px);
-            box-shadow: 0 10px 26px rgba(37, 99, 235, 0.55), 0 0 18px rgba(124, 58, 237, 0.45);
+            box-shadow: 0 8px 22px rgba(37, 99, 235, 0.5), 0 0 14px rgba(124, 58, 237, 0.4);
         }
 
         .glow-btn:disabled {
@@ -171,54 +101,47 @@
 
         .btn-success {
             background: linear-gradient(135deg, #059669, #10b981);
-            box-shadow: 0 5px 15px rgba(16, 185, 129, 0.35);
         }
 
         .btn-danger {
             background: linear-gradient(135deg, #dc2626, #ef4444);
-            box-shadow: 0 5px 15px rgba(239, 68, 68, 0.35);
         }
 
         .btn-sm {
-            padding: 8px 14px;
+            padding: 7px 13px;
             font-size: 13px;
-            border-radius: 10px;
         }
 
-        /* ================= टॉप ऐप हेडर ================= */
-        .app-header {
-            background: rgba(255, 255, 255, 0.92);
-            backdrop-filter: blur(14px);
-            height: 72px;
-            padding: 0 22px;
+        /* टॉप हेडर */
+        .topbar {
+            background-color: var(--bg-card);
+            height: 68px;
+            padding: 0 20px;
             display: flex;
             align-items: center;
             justify-content: space-between;
-            border-bottom: 1px solid var(--border-subtle);
+            border-bottom: 1px solid var(--border-color);
             position: sticky;
             top: 0;
             z-index: 900;
         }
 
-        .header-left {
+        .topbar-left {
             display: flex;
             align-items: center;
-            gap: 14px;
+            gap: 12px;
         }
 
-        .drawer-btn {
-            width: 44px;
-            height: 44px;
-            border-radius: 12px;
+        .menu-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 10px;
             background: linear-gradient(135deg, var(--royal-blue), var(--violet-accent));
             color: #ffffff;
             border: none;
-            font-size: 21px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
+            font-size: 20px;
             cursor: pointer;
-            box-shadow: 0 5px 15px var(--blue-glow);
+            box-shadow: 0 4px 12px var(--blue-glow);
         }
 
         .brand-logo {
@@ -228,706 +151,593 @@
             text-decoration: none;
         }
 
-        .logo-badge {
-            width: 40px;
-            height: 40px;
-            border-radius: 11px;
+        .logo-box {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
             background: linear-gradient(135deg, var(--royal-blue), var(--violet-accent));
             color: #ffffff;
-            font-family: 'Plus Jakarta Sans', sans-serif;
             font-weight: 800;
-            font-size: 20px;
+            font-size: 19px;
             display: flex;
             align-items: center;
             justify-content: center;
         }
 
-        .brand-text {
-            font-family: 'Plus Jakarta Sans', sans-serif;
-            font-size: 22px;
+        .brand-name {
+            font-size: 21px;
             font-weight: 800;
             color: var(--text-dark);
         }
 
-        .brand-text span {
+        .brand-name span {
             color: var(--royal-blue);
         }
 
-        .header-right {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .header-student-chip {
+        .topbar-right {
             display: flex;
             align-items: center;
             gap: 10px;
+        }
+
+        .user-chip {
+            display: flex;
+            align-items: center;
+            gap: 8px;
             background: var(--bg-soft);
-            padding: 5px 12px 5px 6px;
-            border-radius: 50px;
+            padding: 5px 12px;
+            border-radius: 20px;
             border: 1px solid #dbeafe;
             cursor: pointer;
-        }
-
-        .header-avatar {
-            width: 34px;
-            height: 34px;
-            border-radius: 50%;
-            object-fit: cover;
-        }
-
-        .header-student-name {
             font-size: 13.5px;
             font-weight: 700;
-            color: var(--text-dark);
         }
 
-        /* ================= बायाँ ऐप साइडबार (UL Navigation List) ================= */
-        .drawer-backdrop {
+        /* बायाँ साइडबार (UL लिस्ट) */
+        .sidebar-overlay {
             position: fixed;
             inset: 0;
-            background: rgba(19, 28, 49, 0.5);
-            backdrop-filter: blur(3px);
+            background: rgba(19, 28, 49, 0.45);
             z-index: 1000;
             display: none;
         }
 
-        .drawer-backdrop.active {
+        .sidebar-overlay.open {
             display: block;
         }
 
-        .app-sidebar {
+        .sidebar {
             position: fixed;
             top: 0;
-            left: -290px;
-            width: 280px;
+            left: -280px;
+            width: 270px;
             height: 100vh;
-            background: var(--sidebar-bg);
+            background-color: var(--sidebar-bg);
             color: #ffffff;
             z-index: 1050;
             display: flex;
             flex-direction: column;
-            transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-            box-shadow: 10px 0 35px rgba(19, 28, 49, 0.25);
+            transition: left 0.25s ease;
         }
 
-        .app-sidebar.open {
+        .sidebar.open {
             left: 0;
         }
 
-        .sidebar-top {
-            padding: 20px 22px;
+        .sidebar-head {
+            padding: 18px 20px;
             display: flex;
             align-items: center;
             justify-content: space-between;
             border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         }
 
-        .sidebar-top h3 {
-            font-size: 19px;
-            font-weight: 800;
-        }
-
-        .close-drawer-btn {
+        .close-btn {
             background: rgba(255, 255, 255, 0.12);
             color: #ffffff;
             border: none;
-            width: 34px;
-            height: 34px;
-            border-radius: 9px;
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
             font-size: 18px;
             cursor: pointer;
         }
 
-        .sidebar-nav-wrap {
-            padding: 16px 14px;
+        .sidebar-nav {
+            padding: 14px 12px;
             flex: 1;
             overflow-y: auto;
         }
 
-        .nav-ul {
+        .nav-list {
             list-style: none;
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 5px;
         }
 
-        .nav-item-btn {
+        .nav-link-btn {
             width: 100%;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            padding: 12px 15px;
-            border-radius: 12px;
+            padding: 11px 14px;
+            border-radius: 10px;
             background: transparent;
             border: none;
             color: #cbd5e1;
             font-family: inherit;
-            font-size: 14.5px;
+            font-size: 14px;
             font-weight: 600;
             text-align: left;
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: background 0.2s, color 0.2s;
         }
 
-        .nav-item-btn:hover {
+        .nav-link-btn:hover {
             background: var(--sidebar-hover);
             color: #ffffff;
-            transform: translateX(4px);
         }
 
-        .nav-item-btn.active {
+        .nav-link-btn.active {
             background: linear-gradient(135deg, var(--royal-blue), var(--violet-accent));
             color: #ffffff;
-            box-shadow: 0 6px 16px var(--blue-glow);
         }
 
-        .sidebar-bottom {
-            padding: 16px;
+        .sidebar-foot {
+            padding: 14px;
             border-top: 1px solid rgba(255, 255, 255, 0.1);
         }
 
-        /* ================= मुख्य कंटेंट एरिया ================= */
-        .app-main {
-            max-width: 1260px;
+        /* मुख्य पेज एरिया */
+        .page-wrap {
+            max-width: 1220px;
             margin: 0 auto;
-            padding: 26px 20px 64px;
+            padding: 24px 18px 56px;
         }
 
-        .tab-view {
+        #statusBanner {
             display: none;
-            animation: viewFade 0.28s ease;
+            background: #fffbeb;
+            border: 1px solid #fcd34d;
+            color: #92400e;
+            padding: 16px 20px;
+            border-radius: var(--radius-md);
+            margin-bottom: 20px;
+            font-size: 14.5px;
+            font-weight: 600;
         }
 
-        .tab-view.active {
+        .section-view {
+            display: none;
+        }
+
+        .section-view.active {
             display: block;
         }
 
-        @keyframes viewFade {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-
-        /* वेलकम बैनर */
-        .welcome-banner {
-            background: linear-gradient(135deg, #1d4ed8 0%, #4338ca 55%, #7c3aed 100%);
+        .welcome-box {
+            background: linear-gradient(135deg, var(--royal-blue), var(--violet-accent));
             color: #ffffff;
             border-radius: var(--radius-lg);
-            padding: 28px 30px;
-            margin-bottom: 24px;
-            box-shadow: var(--shadow-float);
+            padding: 24px 26px;
+            margin-bottom: 22px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
-            gap: 20px;
+            gap: 16px;
         }
 
-        .welcome-banner h1 {
-            font-size: 25px;
+        .welcome-box h1 {
+            font-size: 23px;
             font-weight: 800;
             margin-bottom: 6px;
         }
 
-        .welcome-meta {
+        .info-tags {
             display: flex;
             flex-wrap: wrap;
-            gap: 10px;
-            margin-top: 12px;
+            gap: 8px;
+            margin-top: 10px;
         }
 
-        .meta-pill {
-            background: rgba(255, 255, 255, 0.16);
-            backdrop-filter: blur(6px);
-            padding: 5px 13px;
-            border-radius: 50px;
-            font-size: 13px;
+        .info-tag {
+            background: rgba(255, 255, 255, 0.18);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12.5px;
             font-weight: 600;
         }
 
-        /* स्टैट्स ग्रिड */
         .stats-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 18px;
-            margin-bottom: 26px;
+            gap: 16px;
+            margin-bottom: 22px;
         }
 
-        .stat-card {
+        .stat-box {
             background: var(--bg-card);
-            padding: 20px;
+            padding: 18px;
             border-radius: var(--radius-md);
-            border: 1px solid var(--border-subtle);
-            box-shadow: var(--shadow-card);
-            position: relative;
-            overflow: hidden;
+            border: 1px solid var(--border-color);
         }
 
-        .stat-card::after {
-            content: "";
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            width: 100%;
-            height: 4px;
-            background: linear-gradient(90deg, var(--royal-blue), var(--violet-accent));
-        }
-
-        .stat-title {
-            font-size: 13.5px;
-            font-weight: 600;
+        .stat-box span {
+            display: block;
+            font-size: 13px;
             color: var(--text-muted);
-            margin-bottom: 6px;
+            font-weight: 600;
+            margin-bottom: 4px;
         }
 
-        .stat-num {
-            font-size: 28px;
+        .stat-box strong {
+            font-size: 26px;
             font-weight: 800;
-            color: var(--text-dark);
         }
 
-        /* कार्ड एवं एग्जाम कार्ड्स ग्रिड */
-        .section-heading {
-            font-size: 22px;
-            font-weight: 800;
-            color: var(--text-dark);
-            margin-bottom: 18px;
-        }
-
-        .card-panel {
+        .card {
             background: var(--bg-card);
             border-radius: var(--radius-lg);
-            padding: 24px;
-            border: 1px solid var(--border-subtle);
-            box-shadow: var(--shadow-card);
-            margin-bottom: 24px;
+            padding: 22px;
+            border: 1px solid var(--border-color);
+            margin-bottom: 20px;
+        }
+
+        .section-title {
+            font-size: 20px;
+            font-weight: 800;
+            margin-bottom: 16px;
         }
 
         .exams-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
-            gap: 20px;
+            gap: 18px;
         }
 
         .exam-card {
             background: var(--bg-card);
             border-radius: var(--radius-md);
-            padding: 22px;
-            border: 1px solid var(--border-subtle);
-            box-shadow: var(--shadow-card);
+            padding: 20px;
+            border: 1px solid var(--border-color);
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            transition: transform 0.25s ease, box-shadow 0.25s ease;
         }
 
-        .exam-card:hover {
-            transform: translateY(-4px);
-            box-shadow: var(--shadow-float);
-        }
-
-        .exam-badge {
+        .exam-status {
             display: inline-block;
-            padding: 4px 11px;
-            border-radius: 50px;
+            padding: 3px 10px;
+            border-radius: 20px;
             font-size: 12px;
             font-weight: 700;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
         }
 
-        .badge-available { background: #d1fae5; color: #065f46; }
-        .badge-upcoming { background: #e0e7ff; color: #3730a3; }
-        .badge-completed { background: #f1f5f9; color: #475569; }
-        .badge-cancelled { background: #fee2e2; color: #991b1b; }
+        .st-available { background: #d1fae5; color: #065f46; }
+        .st-upcoming { background: #e0e7ff; color: #3730a3; }
+        .st-completed { background: #f1f5f9; color: #475569; }
+        .st-cancelled { background: #fee2e2; color: #991b1b; }
 
-        .exam-title {
-            font-size: 18px;
-            font-weight: 800;
-            color: var(--text-dark);
-            margin-bottom: 6px;
-        }
-
-        .exam-meta-list {
+        .exam-meta {
             list-style: none;
             font-size: 13.5px;
             color: var(--text-muted);
-            margin: 12px 0 18px;
+            margin: 10px 0 16px;
         }
 
-        .exam-meta-list li {
-            margin-bottom: 5px;
-        }
-
-        /* UL नोटिफिकेशन लिस्ट */
-        .notif-ul {
-            list-style: none;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .notif-li {
-            background: var(--bg-soft);
-            border: 1px solid #dbeafe;
-            border-left: 4px solid var(--royal-blue);
-            padding: 14px 18px;
-            border-radius: 12px;
-        }
-
-        .notif-li h4 {
-            font-size: 15px;
-            color: var(--text-dark);
+        .exam-meta li {
             margin-bottom: 4px;
         }
 
-        .notif-li p {
+        .notif-list {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .notif-item {
+            background: var(--bg-soft);
+            border-left: 4px solid var(--royal-blue);
+            padding: 12px 16px;
+            border-radius: 10px;
+        }
+
+        .notif-item h4 {
+            font-size: 14.5px;
+            margin-bottom: 3px;
+        }
+
+        .notif-item p {
             font-size: 13.5px;
             color: var(--text-muted);
         }
 
-        /* टेबल एवं फ़िल्टर्स */
-        .filter-row {
+        .filter-grid {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
-            gap: 14px;
-            margin-bottom: 18px;
+            gap: 12px;
+            margin-bottom: 16px;
         }
 
         select {
-            padding: 10px 13px;
-            border-radius: 10px;
-            border: 1.5px solid var(--border-subtle);
+            padding: 9px 12px;
+            border-radius: 9px;
+            border: 1px solid var(--border-color);
             background: #f8fafc;
             font-family: inherit;
-            font-size: 14px;
-            color: var(--text-dark);
+            font-size: 13.5px;
         }
 
-        .table-wrap {
+        .table-box {
             overflow-x: auto;
         }
 
         table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 14px;
+            font-size: 13.5px;
         }
 
         th {
             background: #f1f5f9;
-            padding: 12px 14px;
+            padding: 11px 12px;
             text-align: left;
-            font-weight: 700;
-            border-bottom: 2px solid var(--border-subtle);
+            border-bottom: 2px solid var(--border-color);
         }
 
         td {
-            padding: 12px 14px;
-            border-bottom: 1px solid var(--border-subtle);
+            padding: 11px 12px;
+            border-bottom: 1px solid var(--border-color);
         }
 
-        /* प्रोफ़ाइल ग्रिड */
         .profile-grid {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 16px;
+            gap: 14px;
         }
 
-        .profile-item {
+        .profile-box {
             background: var(--bg-soft);
-            padding: 14px 16px;
-            border-radius: 12px;
-            border: 1px solid #e2e8f0;
+            padding: 13px 15px;
+            border-radius: 10px;
         }
 
-        .profile-item span {
+        .profile-box span {
             display: block;
-            font-size: 12.5px;
+            font-size: 12px;
             color: var(--text-muted);
-            margin-bottom: 3px;
         }
 
-        .profile-item strong {
-            font-size: 15px;
-            color: var(--text-dark);
-        }
-
-        @media (max-width: 992px) {
+        @media (max-width: 900px) {
             .stats-grid, .exams-grid { grid-template-columns: repeat(2, 1fr); }
-            .filter-row { grid-template-columns: repeat(2, 1fr); }
+            .filter-grid { grid-template-columns: repeat(2, 1fr); }
         }
 
-        @media (max-width: 640px) {
-            .stats-grid, .exams-grid, .filter-row, .profile-grid { grid-template-columns: 1fr; }
-            .header-student-name { display: none; }
-            .welcome-banner h1 { font-size: 21px; }
+        @media (max-width: 600px) {
+            .stats-grid, .exams-grid, .filter-grid, .profile-grid { grid-template-columns: 1fr; }
+            .user-chip { display: none; }
         }
     </style>
 </head>
 <body>
 
-    <!-- ================= सुंदर ऐप-स्टाइल लोडिंग पॉपअप ================= -->
-    <div id="appLoadingPopup" class="show">
-        <div class="loading-popup-card">
-            <div class="loader-ring"></div>
-            <div id="loadingPopupTitle" class="loading-popup-title">EXAMORA लोड हो रहा है...</div>
-            <div id="loadingPopupSub" class="loading-popup-sub">आपका डैशबोर्ड और परीक्षा डेटा तैयार किया जा रहा है</div>
-        </div>
-    </div>
-
-    <!-- ================= टॉप ऐप हेडर ================= -->
-    <header class="app-header">
-        <div class="header-left">
-            <button id="openDrawerBtn" class="drawer-btn" title="मेनू खोलें">☰</button>
+    <header class="topbar">
+        <div class="topbar-left">
+            <button id="menuToggleBtn" type="button" class="menu-btn" title="मेनू">☰</button>
             <a href="student.html" class="brand-logo">
-                <div class="logo-badge">E</div>
-                <div class="brand-text">EXAM<span>ORA</span></div>
+                <div class="logo-box">E</div>
+                <div class="brand-name">EXAM<span>ORA</span></div>
             </a>
         </div>
 
-        <div class="header-right">
-            <div class="header-student-chip" onclick="openTab('profile')">
-                <img id="topAvatar" src="https://ui-avatars.com/api/?name=Student&background=2563eb&color=fff" alt="Avatar" class="header-avatar">
-                <span id="topStudentName" class="header-student-name">छात्र</span>
+        <div class="topbar-right">
+            <div class="user-chip" onclick="showTab('profile')">
+                <span id="headerStudentName">छात्र</span>
             </div>
-            <button onclick="openTab('exams')" class="glow-btn btn-sm">परीक्षाएँ</button>
+            <button type="button" onclick="showTab('exams')" class="glow-btn btn-sm">परीक्षाएँ</button>
         </div>
     </header>
 
-    <!-- ================= बायाँ ऐप साइडबार (UL Navigation List) ================= -->
-    <div id="drawerBackdrop" class="drawer-backdrop"></div>
-    <aside id="appSidebar" class="app-sidebar">
-        <div class="sidebar-top">
+    <div id="sidebarOverlay" class="sidebar-overlay"></div>
+    <aside id="studentSidebar" class="sidebar">
+        <div class="sidebar-head">
             <h3>स्टूडेंट मेनू</h3>
-            <button id="closeDrawerBtn" class="close-drawer-btn">&times;</button>
+            <button id="closeSidebarBtn" type="button" class="close-btn">&times;</button>
         </div>
-        <nav class="sidebar-nav-wrap">
-            <ul class="nav-ul">
-                <li><button class="nav-item-btn active" data-tab="dashboard" onclick="openTab('dashboard')">🏠 Dashboard</button></li>
-                <li><button class="nav-item-btn" data-tab="exams" onclick="openTab('exams')">📝 Available Exams</button></li>
-                <li><button class="nav-item-btn" data-tab="upcoming" onclick="openTab('upcoming')">⏰ Upcoming Exams</button></li>
-                <li><button class="nav-item-btn" data-tab="results" onclick="openTab('results')">📊 My Results</button></li>
-                <li><button class="nav-item-btn" data-tab="leaderboard" onclick="openTab('leaderboard')">🏆 Leaderboard</button></li>
-                <li><button class="nav-item-btn" data-tab="history" onclick="openTab('history')">📜 Exam History</button></li>
-                <li><button class="nav-item-btn" data-tab="notifications" onclick="openTab('notifications')">🔔 Notifications</button></li>
-                <li><button class="nav-item-btn" data-tab="profile" onclick="openTab('profile')">👤 My Profile</button></li>
+        <nav class="sidebar-nav">
+            <ul class="nav-list">
+                <li><button type="button" class="nav-link-btn active" data-tab="dashboard" onclick="showTab('dashboard')">🏠 Dashboard</button></li>
+                <li><button type="button" class="nav-link-btn" data-tab="exams" onclick="showTab('exams')">📝 Available Exams</button></li>
+                <li><button type="button" class="nav-link-btn" data-tab="upcoming" onclick="showTab('upcoming')">⏰ Upcoming Exams</button></li>
+                <li><button type="button" class="nav-link-btn" data-tab="results" onclick="showTab('results')">📊 My Results</button></li>
+                <li><button type="button" class="nav-link-btn" data-tab="leaderboard" onclick="showTab('leaderboard')">🏆 Leaderboard</button></li>
+                <li><button type="button" class="nav-link-btn" data-tab="history" onclick="showTab('history')">📜 Exam History</button></li>
+                <li><button type="button" class="nav-link-btn" data-tab="notifications" onclick="showTab('notifications')">🔔 Notifications</button></li>
+                <li><button type="button" class="nav-link-btn" data-tab="profile" onclick="showTab('profile')">👤 My Profile</button></li>
             </ul>
         </nav>
-        <div class="sidebar-bottom">
-            <button id="studentLogoutBtn" class="glow-btn btn-danger" style="width:100%;">🚪 Logout</button>
+        <div class="sidebar-foot">
+            <button id="logoutBtn" type="button" class="glow-btn btn-danger" style="width:100%;">🚪 Logout</button>
         </div>
     </aside>
 
-    <!-- ================= मुख्य ऐप व्यू कंटेनर ================= -->
-    <main class="app-main">
+    <main class="page-wrap">
+        <div id="statusBanner"></div>
 
-        <!-- 1. DASHBOARD TAB -->
-        <section id="tab-dashboard" class="tab-view active">
-            <div class="welcome-banner">
+        <!-- 1. DASHBOARD -->
+        <section id="view-dashboard" class="section-view active">
+            <div class="welcome-box">
                 <div>
-                    <h1 id="welcomeHeading">स्वागत है, छात्र!</h1>
-                    <p style="opacity:0.92;font-size:14.5px;">EXAMORA स्टूडेंट ऐप डैशबोर्ड में आपका हार्दिक स्वागत है।</p>
-                    <div class="welcome-meta">
-                        <span class="meta-pill" id="metaSchool">स्कूल: -</span>
-                        <span class="meta-pill" id="metaClass">कक्षा: -</span>
-                        <span class="meta-pill" id="metaSection">सेक्शन: -</span>
-                        <span class="meta-pill" id="metaRoll">रोल नं.: -</span>
+                    <h1 id="welcomeTitle">स्वागत है, छात्र!</h1>
+                    <p style="font-size:14px;opacity:0.95;">EXAMORA स्टूडेंट पोर्टल में आपका स्वागत है।</p>
+                    <div class="info-tags">
+                        <span class="info-tag" id="tagSchool">स्कूल: -</span>
+                        <span class="info-tag" id="tagClass">कक्षा: -</span>
+                        <span class="info-tag" id="tagSection">सेक्शन: -</span>
+                        <span class="info-tag" id="tagRoll">रोल नं.: -</span>
                     </div>
                 </div>
-                <button onclick="openTab('exams')" class="glow-btn" style="background:#ffffff;color:#1d4ed8;">🚀 उपलब्ध परीक्षा देखें</button>
+                <button type="button" onclick="showTab('exams')" class="glow-btn" style="background:#ffffff;color:#1d4ed8;">उपलब्ध परीक्षा देखें</button>
             </div>
 
             <div class="stats-grid">
-                <div class="stat-card">
-                    <div class="stat-title">कुल परीक्षाएँ (Total Exams)</div>
-                    <div id="statTotalExams" class="stat-num">0</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-title">आगामी परीक्षाएँ (Upcoming)</div>
-                    <div id="statUpcomingExams" class="stat-num" style="color:var(--violet-accent);">0</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-title">उपलब्ध परीक्षाएँ (Available)</div>
-                    <div id="statAvailableExams" class="stat-num" style="color:var(--success);">0</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-title">पूर्ण परीक्षाएँ (Completed)</div>
-                    <div id="statCompletedExams" class="stat-num" style="color:var(--royal-blue);">0</div>
-                </div>
+                <div class="stat-box"><span>कुल परीक्षाएँ</span><strong id="countTotal">0</strong></div>
+                <div class="stat-box"><span>आगामी परीक्षाएँ</span><strong id="countUpcoming" style="color:var(--violet-accent);">0</strong></div>
+                <div class="stat-box"><span>उपलब्ध परीक्षाएँ</span><strong id="countAvailable" style="color:var(--success);">0</strong></div>
+                <div class="stat-box"><span>पूर्ण परीक्षाएँ</span><strong id="countCompleted" style="color:var(--royal-blue);">0</strong></div>
             </div>
 
-            <div class="card-panel">
-                <h3 class="section-heading" style="font-size:18px;margin-bottom:12px;">ताज़ा नोटिफिकेशन (Latest Notifications)</h3>
-                <ul id="dashboardNotifList" class="notif-ul">
-                    <li class="notif-li"><p>सूचनाएँ लोड हो रही हैं...</p></li>
+            <div class="card">
+                <h3 class="section-title" style="font-size:18px;">ताज़ा नोटिफिकेशन</h3>
+                <ul id="dashNotifUl" class="notif-list">
+                    <li class="notif-item"><p>डेटा लोड हो रहा है...</p></li>
                 </ul>
             </div>
         </section>
 
-        <!-- 2. AVAILABLE EXAMS TAB -->
-        <section id="tab-exams" class="tab-view">
-            <h2 class="section-heading">उपलब्ध परीक्षाएँ (Available Exams)</h2>
-            <div id="availableExamsGrid" class="exams-grid"></div>
+        <!-- 2. AVAILABLE EXAMS -->
+        <section id="view-exams" class="section-view">
+            <h2 class="section-title">उपलब्ध परीक्षाएँ</h2>
+            <div id="availableExamsWrap" class="exams-grid"></div>
         </section>
 
-        <!-- 3. UPCOMING EXAMS TAB -->
-        <section id="tab-upcoming" class="tab-view">
-            <h2 class="section-heading">आगामी परीक्षाएँ (Upcoming Exams)</h2>
-            <div id="upcomingExamsGrid" class="exams-grid"></div>
+        <!-- 3. UPCOMING EXAMS -->
+        <section id="view-upcoming" class="section-view">
+            <h2 class="section-title">आगामी परीक्षाएँ</h2>
+            <div id="upcomingExamsWrap" class="exams-grid"></div>
         </section>
 
-        <!-- 4. MY RESULTS TAB -->
-        <section id="tab-results" class="tab-view">
-            <h2 class="section-heading">मेरे परिणाम (My Results)</h2>
-            <div class="card-panel">
-                <div class="table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>परीक्षा का नाम</th>
-                                <th>विषय</th>
-                                <th>प्राप्तांक</th>
-                                <th>प्रतिशत</th>
-                                <th>स्थिति</th>
-                                <th>विवरण</th>
-                            </tr>
-                        </thead>
-                        <tbody id="myResultsBody">
-                            <tr><td colspan="6" style="text-align:center;">परिणाम लोड हो रहे हैं...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
+        <!-- 4. MY RESULTS -->
+        <section id="view-results" class="section-view">
+            <h2 class="section-title">मेरे परिणाम</h2>
+            <div class="card table-box">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>परीक्षा</th>
+                            <th>विषय</th>
+                            <th>प्राप्तांक</th>
+                            <th>प्रतिशत</th>
+                            <th>स्थिति</th>
+                            <th>लिंक</th>
+                        </tr>
+                    </thead>
+                    <tbody id="myResultsTbody">
+                        <tr><td colspan="6" style="text-align:center;">डेटा लोड हो रहा है...</td></tr>
+                    </tbody>
+                </table>
             </div>
         </section>
 
-        <!-- 5. LEADERBOARD TAB -->
-        <section id="tab-leaderboard" class="tab-view">
-            <h2 class="section-heading">लीडरबोर्ड (Leaderboard)</h2>
-            <div class="card-panel">
-                <div class="filter-row">
-                    <select id="lbExamFilter" onchange="renderLeaderboard()">
-                        <option value="ALL">सभी परीक्षाएँ (Exam Wise)</option>
-                    </select>
-                    <select id="lbSchoolFilter" onchange="renderLeaderboard()">
-                        <option value="ALL">सभी स्कूल (School Wise)</option>
-                    </select>
-                    <select id="lbClassFilter" onchange="renderLeaderboard()">
-                        <option value="ALL">सभी कक्षाएँ (Class Wise)</option>
-                    </select>
-                    <select id="lbSubjectFilter" onchange="renderLeaderboard()">
-                        <option value="ALL">सभी विषय (Subject Wise)</option>
-                    </select>
+        <!-- 5. LEADERBOARD -->
+        <section id="view-leaderboard" class="section-view">
+            <h2 class="section-title">लीडरबोर्ड</h2>
+            <div class="card">
+                <div class="filter-grid">
+                    <select id="filterExam" onchange="drawLeaderboard()"><option value="ALL">सभी परीक्षाएँ</option></select>
+                    <select id="filterSchool" onchange="drawLeaderboard()"><option value="ALL">सभी स्कूल</option></select>
+                    <select id="filterClass" onchange="drawLeaderboard()"><option value="ALL">सभी कक्षाएँ</option></select>
+                    <select id="filterSubject" onchange="drawLeaderboard()"><option value="ALL">सभी विषय</option></select>
                 </div>
-
-                <div class="table-wrap">
+                <div class="table-box">
                     <table>
                         <thead>
                             <tr>
-                                <th>रैंक (Rank)</th>
-                                <th>छात्र का नाम</th>
+                                <th>रैंक</th>
+                                <th>छात्र</th>
                                 <th>स्कूल</th>
                                 <th>कक्षा</th>
                                 <th>प्राप्तांक</th>
                                 <th>प्रतिशत</th>
                             </tr>
                         </thead>
-                        <tbody id="leaderboardBody">
-                            <tr><td colspan="6" style="text-align:center;">लीडरबोर्ड लोड हो रहा है...</td></tr>
+                        <tbody id="leaderboardTbody">
+                            <tr><td colspan="6" style="text-align:center;">डेटा लोड हो रहा है...</td></tr>
                         </tbody>
                     </table>
                 </div>
             </div>
         </section>
 
-        <!-- 6. EXAM HISTORY TAB -->
-        <section id="tab-history" class="tab-view">
-            <h2 class="section-heading">परीक्षा इतिहास (Exam History)</h2>
-            <div class="card-panel">
-                <div class="table-wrap">
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>परीक्षा का नाम</th>
-                                <th>विषय</th>
-                                <th>अंक</th>
-                                <th>प्रतिशत</th>
-                                <th>परिणाम स्थिति</th>
-                            </tr>
-                        </thead>
-                        <tbody id="examHistoryBody">
-                            <tr><td colspan="5" style="text-align:center;">इतिहास लोड हो रहा है...</td></tr>
-                        </tbody>
-                    </table>
-                </div>
+        <!-- 6. EXAM HISTORY -->
+        <section id="view-history" class="section-view">
+            <h2 class="section-title">परीक्षा इतिहास</h2>
+            <div class="card table-box">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>परीक्षा</th>
+                            <th>विषय</th>
+                            <th>अंक</th>
+                            <th>प्रतिशत</th>
+                            <th>स्थिति</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyTbody">
+                        <tr><td colspan="5" style="text-align:center;">डेटा लोड हो रहा है...</td></tr>
+                    </tbody>
+                </table>
             </div>
         </section>
 
-        <!-- 7. NOTIFICATIONS TAB -->
-        <section id="tab-notifications" class="tab-view">
-            <h2 class="section-heading">सभी सूचनाएँ (Notifications)</h2>
-            <div class="card-panel">
-                <ul id="allNotificationsUl" class="notif-ul">
-                    <li class="notif-li"><p>सूचनाएँ लोड हो रही हैं...</p></li>
+        <!-- 7. NOTIFICATIONS -->
+        <section id="view-notifications" class="section-view">
+            <h2 class="section-title">सभी सूचनाएँ</h2>
+            <div class="card">
+                <ul id="allNotifUl" class="notif-list">
+                    <li class="notif-item"><p>डेटा लोड हो रहा है...</p></li>
                 </ul>
             </div>
         </section>
 
-        <!-- 8. MY PROFILE TAB -->
-        <section id="tab-profile" class="tab-view">
-            <h2 class="section-heading">मेरी प्रोफ़ाइल (My Profile)</h2>
-            <div class="card-panel">
-                <div class="profile-grid" id="profileDetailsGrid"></div>
+        <!-- 8. MY PROFILE -->
+        <section id="view-profile" class="section-view">
+            <h2 class="section-title">मेरी प्रोफ़ाइल</h2>
+            <div class="card">
+                <div id="profileGrid" class="profile-grid"></div>
             </div>
         </section>
-
     </main>
 
-    <!-- ================= UI Drawer & Loading Popup Script ================= -->
     <script>
-        const sidebar = document.getElementById('appSidebar');
-        const backdrop = document.getElementById('drawerBackdrop');
-        const loadingPopup = document.getElementById('appLoadingPopup');
+        const sidebar = document.getElementById("studentSidebar");
+        const overlay = document.getElementById("sidebarOverlay");
 
-        window.showLoadingPopup = function(title = "लोड हो रहा है...", sub = "कृपया प्रतीक्षा करें...") {
-            document.getElementById('loadingPopupTitle').textContent = title;
-            document.getElementById('loadingPopupSub').textContent = sub;
-            loadingPopup.classList.add('show');
-        };
-
-        window.hideLoadingPopup = function() {
-            loadingPopup.classList.remove('show');
-        };
-
-        document.getElementById('openDrawerBtn').addEventListener('click', () => {
-            sidebar.classList.add('open');
-            backdrop.classList.add('active');
+        document.getElementById("menuToggleBtn").addEventListener("click", () => {
+            sidebar.classList.add("open");
+            overlay.classList.add("open");
         });
 
-        function closeDrawer() {
-            sidebar.classList.remove('open');
-            backdrop.classList.remove('active');
+        function closeSidebar() {
+            sidebar.classList.remove("open");
+            overlay.classList.remove("open");
         }
 
-        document.getElementById('closeDrawerBtn').addEventListener('click', closeDrawer);
-        backdrop.addEventListener('click', closeDrawer);
+        document.getElementById("closeSidebarBtn").addEventListener("click", closeSidebar);
+        overlay.addEventListener("click", closeSidebar);
 
-        window.openTab = function(tabName) {
-            document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
-            document.querySelectorAll('.nav-item-btn').forEach(btn => btn.classList.remove('active'));
+        window.showTab = function(tab) {
+            document.querySelectorAll(".section-view").forEach(v => v.classList.remove("active"));
+            document.querySelectorAll(".nav-link-btn").forEach(b => b.classList.remove("active"));
 
-            const targetSec = document.getElementById(`tab-${tabName}`);
-            if (targetSec) targetSec.classList.add('active');
+            const view = document.getElementById("view-" + tab);
+            if (view) view.classList.add("active");
 
-            const activeNav = document.querySelector(`.nav-item-btn[data-tab="${tabName}"]`);
-            if (activeNav) activeNav.classList.add('active');
+            const btn = document.querySelector(`.nav-link-btn[data-tab="${tab}"]`);
+            if (btn) btn.classList.add("active");
 
-            closeDrawer();
-            window.scrollTo({ top: 0, behavior: 'smooth' });
+            closeSidebar();
+            window.scrollTo({ top: 0, behavior: "smooth" });
         };
+
+        function esc(val) {
+            return String(val ?? "").replace(/[&<>"']/g, ch => ({
+                "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+            }[ch]));
+        }
     </script>
 
-    <!-- ================= Firebase ES Module Student Logic (examora-60898) ================= -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
         import { getAuth, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -949,11 +759,9 @@
         const auth = getAuth(app);
         const db = getFirestore(app);
 
-        let studentData = null;
-        let publishedResults = [];
+        let allResults = [];
 
-        document.getElementById('studentLogoutBtn').addEventListener('click', async () => {
-            showLoadingPopup("लॉगआउट हो रहा है...", "सुरक्षित रूप से बाहर जा रहे हैं");
+        document.getElementById("logoutBtn").addEventListener("click", async () => {
             await signOut(auth);
             window.location.href = "index.html";
         });
@@ -965,77 +773,77 @@
             }
 
             try {
-                showLoadingPopup("प्रोफ़ाइल सत्यापित हो रही है...", "आपका खाता जाँचा जा रहा है");
-                const userSnap = await getDoc(doc(db, "users", user.uid));
-
-                if (!userSnap.exists()) {
+                const snap = await getDoc(doc(db, "users", user.uid));
+                if (!snap.exists()) {
                     window.location.href = "register.html";
                     return;
                 }
 
-                studentData = userSnap.data();
+                const student = snap.data() || {};
+                fillStudentInfo(student, user);
 
-                if (studentData.status !== "approved") {
-                    hideLoadingPopup();
-                    alert("आपका खाता अभी Admin Approval के लिए Pending है। अप्रूवल मिलते ही डैशबोर्ड खुलेगा।");
-                    window.location.href = "index.html";
+                const banner = document.getElementById("statusBanner");
+                if (student.status !== "approved") {
+                    banner.textContent = "आपका खाता अभी Admin Approval के लिए Pending है। अप्रूवल मिलते ही आप परीक्षा दे सकेंगे।";
+                    banner.style.display = "block";
+                    await loadNotifs(user.uid, student.schoolId || "ALL");
                     return;
                 }
 
-                renderProfileUI(studentData, user);
                 await Promise.all([
-                    loadStudentExams(studentData),
-                    loadStudentResultsAndLeaderboard(user.uid, studentData),
-                    loadNotifications(user.uid, studentData.schoolId)
+                    loadExams(student),
+                    loadResults(user.uid),
+                    loadNotifs(user.uid, student.schoolId || "ALL")
                 ]);
-
-                hideLoadingPopup();
-            } catch (err) {
-                console.error("Dashboard load error:", err);
-                hideLoadingPopup();
+            } catch (error) {
+                console.error("Student panel error:", error);
+                const banner = document.getElementById("statusBanner");
+                banner.textContent = "डेटा लोड करने में समस्या हुई: " + error.message;
+                banner.style.display = "block";
             }
         });
 
-        function renderProfileUI(data, authUser) {
-            const name = data.fullName || authUser.displayName || "छात्र";
-            document.getElementById('topStudentName').textContent = name;
-            document.getElementById('welcomeHeading').textContent = `स्वागत है, ${name}!`;
-            if (data.photoURL || authUser.photoURL) {
-                document.getElementById('topAvatar').src = data.photoURL || authUser.photoURL;
-            }
+        function fillStudentInfo(student, user) {
+            const name = student.fullName || user.displayName || "छात्र";
+            document.getElementById("headerStudentName").textContent = name;
+            document.getElementById("welcomeTitle").textContent = `स्वागत है, ${name}!`;
+            document.getElementById("tagSchool").textContent = `स्कूल: ${student.schoolName || "-"}`;
+            document.getElementById("tagClass").textContent = `कक्षा: ${student.className || "-"}`;
+            document.getElementById("tagSection").textContent = `सेक्शन: ${student.section || "-"}`;
+            document.getElementById("tagRoll").textContent = `रोल नं.: ${student.rollNumber || "-"}`;
 
-            document.getElementById('metaSchool').textContent = `स्कूल: ${data.schoolName || '-'}`;
-            document.getElementById('metaClass').textContent = `कक्षा: ${data.className || '-'}`;
-            document.getElementById('metaSection').textContent = `सेक्शन: ${data.section || '-'}`;
-            document.getElementById('metaRoll').textContent = `रोल नं.: ${data.rollNumber || '-'}`;
-
-            document.getElementById('profileDetailsGrid').innerHTML = `
-                <div class="profile-item"><span>पूरा नाम</span><strong>${name}</strong></div>
-                <div class="profile-item"><span>पिता का नाम</span><strong>${data.fatherName || '-'}</strong></div>
-                <div class="profile-item"><span>स्कूल</span><strong>${data.schoolName || '-'}</strong></div>
-                <div class="profile-item"><span>कक्षा</span><strong>${data.className || '-'}</strong></div>
-                <div class="profile-item"><span>सेक्शन</span><strong>${data.section || '-'}</strong></div>
-                <div class="profile-item"><span>रोल नंबर</span><strong>${data.rollNumber || '-'}</strong></div>
-                <div class="profile-item"><span>Google ईमेल</span><strong>${data.email || authUser.email}</strong></div>
-                <div class="profile-item"><span>अकाउंट स्थिति</span><strong style="color:var(--success);">APPROVED</strong></div>
+            document.getElementById("profileGrid").innerHTML = `
+                <div class="profile-box"><span>पूरा नाम</span><strong>${esc(name)}</strong></div>
+                <div class="profile-box"><span>पिता का नाम</span><strong>${esc(student.fatherName || "-")}</strong></div>
+                <div class="profile-box"><span>स्कूल</span><strong>${esc(student.schoolName || "-")}</strong></div>
+                <div class="profile-box"><span>कक्षा</span><strong>${esc(student.className || "-")}</strong></div>
+                <div class="profile-box"><span>सेक्शन</span><strong>${esc(student.section || "-")}</strong></div>
+                <div class="profile-box"><span>रोल नंबर</span><strong>${esc(student.rollNumber || "-")}</strong></div>
+                <div class="profile-box"><span>Google ईमेल</span><strong>${esc(student.email || user.email || "-")}</strong></div>
+                <div class="profile-box"><span>अकाउंट स्थिति</span><strong>${esc((student.status || "pending").toUpperCase())}</strong></div>
             `;
         }
 
-        async function loadStudentExams(student) {
-            const qExams = query(
+        async function loadExams(student) {
+            const availWrap = document.getElementById("availableExamsWrap");
+            const upWrap = document.getElementById("upcomingExamsWrap");
+            availWrap.innerHTML = "";
+            upWrap.innerHTML = "";
+
+            if (!student.schoolId || !student.classId) {
+                availWrap.innerHTML = `<div class="card"><p>स्कूल या कक्षा की जानकारी अधूरी है।</p></div>`;
+                return;
+            }
+
+            const q = query(
                 collection(db, "examinations"),
                 where("schoolId", "==", student.schoolId),
                 where("classId", "==", student.classId)
             );
-            const snap = await getDocs(qExams);
-
-            const availGrid = document.getElementById('availableExamsGrid');
-            const upGrid = document.getElementById('upcomingExamsGrid');
-            availGrid.innerHTML = "";
-            upGrid.innerHTML = "";
+            const snap = await getDocs(q);
 
             const now = Date.now();
-            let total = 0, upcomingCount = 0, availableCount = 0, completedCount = 0;
+            let total = 0, up = 0, avail = 0, comp = 0;
 
             snap.forEach(docSnap => {
                 const ex = docSnap.data();
@@ -1045,180 +853,176 @@
                 const startMs = ex.startTime?.toMillis ? ex.startTime.toMillis() : 0;
                 const endMs = ex.endTime?.toMillis ? ex.endTime.toMillis() : 0;
 
-                let stateLabel = "Upcoming";
-                let badgeCls = "badge-upcoming";
-                let actionBtn = `<button class="glow-btn btn-sm" disabled>शुरू होने का इंतज़ार</button>`;
+                let label = "Upcoming";
+                let cls = "st-upcoming";
+                let btn = `<button type="button" class="glow-btn btn-sm" disabled>प्रतीक्षा करें</button>`;
 
                 if (ex.status === "cancelled") {
-                    stateLabel = "Cancelled";
-                    badgeCls = "badge-cancelled";
-                    actionBtn = `<button class="glow-btn btn-sm" disabled>रद्द (Cancelled)</button>`;
-                } else if (now < startMs) {
-                    stateLabel = "Upcoming";
-                    badgeCls = "badge-upcoming";
-                    upcomingCount++;
-                } else if (now >= startMs && now <= endMs) {
-                    stateLabel = "Available / Live";
-                    badgeCls = "badge-available";
-                    availableCount++;
-                    actionBtn = `<a href="exam.html?examId=${docSnap.id}" class="glow-btn btn-success btn-sm">▶ Start Exam</a>`;
+                    label = "Cancelled";
+                    cls = "st-cancelled";
+                    btn = `<button type="button" class="glow-btn btn-sm" disabled>रद्द (Cancelled)</button>`;
+                } else if (startMs && now < startMs) {
+                    label = "Upcoming";
+                    cls = "st-upcoming";
+                    up++;
+                } else if ((startMs && endMs && now >= startMs && now <= endMs) || (!startMs && !endMs && ex.status === "published")) {
+                    label = "Available";
+                    cls = "st-available";
+                    avail++;
+                    btn = `<a href="exam.html?examId=${encodeURIComponent(docSnap.id)}" class="glow-btn btn-success btn-sm">Start Exam</a>`;
                 } else {
-                    stateLabel = "Completed";
-                    badgeCls = "badge-completed";
-                    completedCount++;
-                    actionBtn = `<button class="glow-btn btn-sm" disabled>समाप्त (Completed)</button>`;
+                    label = "Completed";
+                    cls = "st-completed";
+                    comp++;
+                    btn = `<button type="button" class="glow-btn btn-sm" disabled>Completed</button>`;
                 }
 
-                const cardHTML = `
+                const html = `
                     <div class="exam-card">
                         <div>
-                            <span class="exam-badge ${badgeCls}">${stateLabel}</span>
-                            <div class="exam-title">${ex.title}</div>
-                            <div style="font-size:13.5px;font-weight:600;color:var(--royal-blue);">${ex.subjectName} • ${ex.className}</div>
-                            <ul class="exam-meta-list">
-                                <li><strong>कुल अंक:</strong> ${ex.totalMarks}</li>
-                                <li><strong>अवधि:</strong> ${ex.durationMinutes} मिनट</li>
-                                <li><strong>शुरू:</strong> ${startMs ? new Date(startMs).toLocaleString('hi-IN') : '-'}</li>
-                                <li><strong>अंत:</strong> ${endMs ? new Date(endMs).toLocaleString('hi-IN') : '-'}</li>
+                            <span class="exam-status ${cls}">${label}</span>
+                            <h4 style="font-size:17px;margin-bottom:4px;">${esc(ex.title)}</h4>
+                            <div style="font-size:13px;font-weight:700;color:var(--royal-blue);">${esc(ex.subjectName)} • ${esc(ex.className)}</div>
+                            <ul class="exam-meta">
+                                <li><strong>कुल अंक:</strong> ${esc(ex.totalMarks)}</li>
+                                <li><strong>अवधि:</strong> ${esc(ex.durationMinutes)} मिनट</li>
+                                <li><strong>शुरू:</strong> ${startMs ? new Date(startMs).toLocaleString("hi-IN") : "-"}</li>
+                                <li><strong>अंत:</strong> ${endMs ? new Date(endMs).toLocaleString("hi-IN") : "-"}</li>
                             </ul>
                         </div>
-                        <div>${actionBtn}</div>
+                        <div>${btn}</div>
                     </div>
                 `;
 
-                if (stateLabel === "Upcoming") {
-                    upGrid.innerHTML += cardHTML;
-                } else {
-                    availGrid.innerHTML += cardHTML;
-                }
+                if (label === "Upcoming") upWrap.innerHTML += html;
+                else availWrap.innerHTML += html;
             });
 
-            document.getElementById('statTotalExams').textContent = total;
-            document.getElementById('statUpcomingExams').textContent = upcomingCount;
-            document.getElementById('statAvailableExams').textContent = availableCount;
-            document.getElementById('statCompletedExams').textContent = completedCount;
+            document.getElementById("countTotal").textContent = total;
+            document.getElementById("countUpcoming").textContent = up;
+            document.getElementById("countAvailable").textContent = avail;
+            document.getElementById("countCompleted").textContent = comp;
 
-            if (!availGrid.innerHTML) availGrid.innerHTML = `<div class="card-panel"><p>अभी कोई उपलब्ध परीक्षा नहीं है।</p></div>`;
-            if (!upGrid.innerHTML) upGrid.innerHTML = `<div class="card-panel"><p>अभी कोई आगामी परीक्षा शेड्यूल नहीं है।</p></div>`;
+            if (!availWrap.innerHTML) availWrap.innerHTML = `<div class="card"><p>अभी कोई उपलब्ध परीक्षा नहीं है।</p></div>`;
+            if (!upWrap.innerHTML) upWrap.innerHTML = `<div class="card"><p>अभी कोई आगामी परीक्षा नहीं है।</p></div>`;
         }
 
-        async function loadStudentResultsAndLeaderboard(uid, student) {
+        async function loadResults(uid) {
             const snap = await getDocs(collection(db, "results"));
             const now = Date.now();
-            publishedResults = [];
+            allResults = [];
 
             snap.forEach(docSnap => {
                 const r = docSnap.data();
                 const relMs = r.resultReleaseTime?.toMillis ? r.resultReleaseTime.toMillis() : 0;
                 if (!relMs || now >= relMs) {
-                    publishedResults.push({ id: docSnap.id, ...r });
+                    allResults.push({ id: docSnap.id, ...r });
                 }
             });
 
-            // मेरे परिणाम और इतिहास
-            const myRes = publishedResults.filter(r => r.uid === uid);
-            const myBody = document.getElementById('myResultsBody');
-            const histBody = document.getElementById('examHistoryBody');
-            myBody.innerHTML = "";
+            const mine = allResults.filter(r => r.uid === uid);
+            const resBody = document.getElementById("myResultsTbody");
+            const histBody = document.getElementById("historyTbody");
+            resBody.innerHTML = "";
             histBody.innerHTML = "";
 
-            if (myRes.length === 0) {
-                myBody.innerHTML = `<tr><td colspan="6" style="text-align:center;">अभी कोई प्रकाशित परिणाम उपलब्ध नहीं है।</td></tr>`;
-                histBody.innerHTML = `<tr><td colspan="5" style="text-align:center;">कोई परीक्षा इतिहास नहीं मिला।</td></tr>`;
+            if (mine.length === 0) {
+                resBody.innerHTML = `<tr><td colspan="6" style="text-align:center;">कोई प्रकाशित परिणाम नहीं है।</td></tr>`;
+                histBody.innerHTML = `<tr><td colspan="5" style="text-align:center;">कोई परीक्षा इतिहास नहीं है।</td></tr>`;
             } else {
-                myRes.forEach(r => {
-                    const statusBadge = r.passed
-                        ? `<span class="exam-badge badge-available" style="margin:0;">PASS</span>`
-                        : `<span class="exam-badge badge-cancelled" style="margin:0;">FAIL</span>`;
+                mine.forEach(r => {
+                    const badge = r.passed
+                        ? `<span class="exam-status st-available">PASS</span>`
+                        : `<span class="exam-status st-cancelled">FAIL</span>`;
 
-                    myBody.innerHTML += `
+                    resBody.innerHTML += `
                         <tr>
-                            <td><strong>${r.examTitle}</strong></td>
-                            <td>${r.subjectName}</td>
-                            <td>${r.obtainedMarks} / ${r.totalMarks}</td>
-                            <td>${r.percentage}%</td>
-                            <td>${statusBadge}</td>
-                            <td><a href="result.html?examId=${r.examId}" class="glow-btn btn-sm">रिज़ल्ट देखें</a></td>
+                            <td><strong>${esc(r.examTitle)}</strong></td>
+                            <td>${esc(r.subjectName)}</td>
+                            <td>${esc(r.obtainedMarks)} / ${esc(r.totalMarks)}</td>
+                            <td>${esc(r.percentage)}%</td>
+                            <td>${badge}</td>
+                            <td><a href="result.html?examId=${encodeURIComponent(r.examId)}" class="glow-btn btn-sm">देखें</a></td>
                         </tr>
                     `;
 
                     histBody.innerHTML += `
                         <tr>
-                            <td><strong>${r.examTitle}</strong></td>
-                            <td>${r.subjectName}</td>
-                            <td>${r.obtainedMarks} / ${r.totalMarks}</td>
-                            <td>${r.percentage}%</td>
-                            <td>${statusBadge}</td>
+                            <td><strong>${esc(r.examTitle)}</strong></td>
+                            <td>${esc(r.subjectName)}</td>
+                            <td>${esc(r.obtainedMarks)} / ${esc(r.totalMarks)}</td>
+                            <td>${esc(r.percentage)}%</td>
+                            <td>${badge}</td>
                         </tr>
                     `;
                 });
             }
 
-            populateLeaderboardFilters();
-            renderLeaderboard();
+            setupFilters();
+            drawLeaderboard();
         }
 
-        function populateLeaderboardFilters() {
+        function setupFilters() {
             const exams = new Map(), schools = new Map(), classes = new Map(), subjects = new Map();
-            publishedResults.forEach(r => {
+            allResults.forEach(r => {
                 if (r.examId) exams.set(r.examId, r.examTitle);
                 if (r.schoolId) schools.set(r.schoolId, r.schoolName);
                 if (r.classId) classes.set(r.classId, r.className);
                 if (r.subjectName) subjects.set(r.subjectName, r.subjectName);
             });
 
-            fillSelect('lbExamFilter', exams, "सभी परीक्षाएँ (Exam Wise)");
-            fillSelect('lbSchoolFilter', schools, "सभी स्कूल (School Wise)");
-            fillSelect('lbClassFilter', classes, "सभी कक्षाएँ (Class Wise)");
-            fillSelect('lbSubjectFilter', subjects, "सभी विषय (Subject Wise)");
+            fillSel("filterExam", exams, "सभी परीक्षाएँ");
+            fillSel("filterSchool", schools, "सभी स्कूल");
+            fillSel("filterClass", classes, "सभी कक्षाएँ");
+            fillSel("filterSubject", subjects, "सभी विषय");
         }
 
-        function fillSelect(id, mapObj, defaultLabel) {
+        function fillSel(id, mapObj, defaultTxt) {
             const sel = document.getElementById(id);
-            sel.innerHTML = `<option value="ALL">${defaultLabel}</option>`;
-            mapObj.forEach((val, key) => {
-                sel.innerHTML += `<option value="${key}">${val}</option>`;
+            sel.innerHTML = `<option value="ALL">${defaultTxt}</option>`;
+            mapObj.forEach((v, k) => {
+                sel.innerHTML += `<option value="${esc(k)}">${esc(v)}</option>`;
             });
         }
 
-        window.renderLeaderboard = function() {
-            const exVal = document.getElementById('lbExamFilter').value;
-            const schVal = document.getElementById('lbSchoolFilter').value;
-            const clsVal = document.getElementById('lbClassFilter').value;
-            const subVal = document.getElementById('lbSubjectFilter').value;
+        window.drawLeaderboard = function() {
+            const ex = document.getElementById("filterExam").value;
+            const sch = document.getElementById("filterSchool").value;
+            const cls = document.getElementById("filterClass").value;
+            const sub = document.getElementById("filterSubject").value;
 
-            const filtered = publishedResults
-                .filter(r => (exVal === "ALL" || r.examId === exVal))
-                .filter(r => (schVal === "ALL" || r.schoolId === schVal))
-                .filter(r => (clsVal === "ALL" || r.classId === clsVal))
-                .filter(r => (subVal === "ALL" || r.subjectName === subVal))
-                .sort((a, b) => (b.percentage - a.percentage) || (b.obtainedMarks - a.obtainedMarks));
+            const list = allResults
+                .filter(r => (ex === "ALL" || r.examId === ex))
+                .filter(r => (sch === "ALL" || r.schoolId === sch))
+                .filter(r => (cls === "ALL" || r.classId === cls))
+                .filter(r => (sub === "ALL" || r.subjectName === sub))
+                .sort((a, b) => (Number(b.percentage || 0) - Number(a.percentage || 0)));
 
-            const tbody = document.getElementById('leaderboardBody');
+            const tbody = document.getElementById("leaderboardTbody");
             tbody.innerHTML = "";
 
-            if (filtered.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;">इस फ़िल्टर के लिए कोई रैंक डेटा नहीं है।</td></tr>`;
+            if (list.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;">कोई रैंक डेटा नहीं है।</td></tr>`;
                 return;
             }
 
-            filtered.forEach((item, idx) => {
-                const rank = idx + 1;
+            list.forEach((item, i) => {
+                const rank = i + 1;
                 const medal = rank === 1 ? "🥇 1st" : (rank === 2 ? "🥈 2nd" : (rank === 3 ? "🥉 3rd" : `#${rank}`));
                 tbody.innerHTML += `
                     <tr>
                         <td><strong>${medal}</strong></td>
-                        <td><strong>${item.studentName || "छात्र"}</strong></td>
-                        <td>${item.schoolName || "-"}</td>
-                        <td>${item.className || "-"}</td>
-                        <td>${item.obtainedMarks} / ${item.totalMarks}</td>
-                        <td><strong>${item.percentage}%</strong></td>
+                        <td><strong>${esc(item.studentName || "छात्र")}</strong></td>
+                        <td>${esc(item.schoolName || "-")}</td>
+                        <td>${esc(item.className || "-")}</td>
+                        <td>${esc(item.obtainedMarks)} / ${esc(item.totalMarks)}</td>
+                        <td><strong>${esc(item.percentage)}%</strong></td>
                     </tr>
                 `;
             });
         };
 
-        async function loadNotifications(uid, schoolId) {
+        async function loadNotifs(uid, schoolId) {
             const snap = await getDocs(collection(db, "notifications"));
             const items = [];
             snap.forEach(d => {
@@ -1228,32 +1032,24 @@
                 }
             });
 
-            const dashUl = document.getElementById('dashboardNotifList');
-            const allUl = document.getElementById('allNotificationsUl');
+            const dashUl = document.getElementById("dashNotifUl");
+            const allUl = document.getElementById("allNotifUl");
 
             if (items.length === 0) {
-                const emptyLi = `<li class="notif-li"><p>अभी कोई नई सूचना नहीं है।</p></li>`;
-                dashUl.innerHTML = emptyLi;
-                allUl.innerHTML = emptyLi;
+                const empty = `<li class="notif-item"><p>अभी कोई सूचना नहीं है।</p></li>`;
+                dashUl.innerHTML = empty;
+                allUl.innerHTML = empty;
                 return;
             }
 
-            const htmlList = items.map(n => `
-                <li class="notif-li">
-                    <h4>${n.title}</h4>
-                    <p>${n.message}</p>
-                </li>
+            dashUl.innerHTML = items.slice(0, 3).map(n => `
+                <li class="notif-item"><h4>${esc(n.title)}</h4><p>${esc(n.message)}</p></li>
             `).join("");
 
-            dashUl.innerHTML = items.slice(0, 3).map(n => `
-                <li class="notif-li">
-                    <h4>${n.title}</h4>
-                    <p>${n.message}</p>
-                </li>
+            allUl.innerHTML = items.map(n => `
+                <li class="notif-item"><h4>${esc(n.title)}</h4><p>${esc(n.message)}</p></li>
             `).join("");
-            allUl.innerHTML = htmlList;
         }
     </script>
 </body>
 </html>
-
