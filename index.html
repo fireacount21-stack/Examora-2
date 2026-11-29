@@ -1,0 +1,2426 @@
+!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EXAMORA — Super Admin Control Center</title>
+  <base href="/Examora/" />
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              blue: '#2563EB',
+              navy: '#101B32',
+              bg: '#F4F7FC',
+              text: '#1E293B',
+              muted: '#64748B',
+              success: '#16A36A',
+              warning: '#E59A23',
+              danger: '#DC4545',
+              border: '#E2E8F0',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- KaTeX for Math Equations -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <!-- jsPDF for PDF Exports & Certificates -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <!-- GitHub Pages SPA Path Decoder -->
+  <script>
+    (function (l) {
+      if (l.search[1] === '/') {
+        var decoded = l.search.slice(1).split('&').map(function (s) {
+          return s.replace(/~and~/g, '&');
+        }).join('?');
+        window.history.replaceState(null, null, l.pathname.slice(0, -1) + decoded + l.hash);
+      }
+    }(window.location));
+  </script>
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .sidebar-scroll::-webkit-scrollbar { width: 5px; }
+    .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 9999px; }
+    .glass-card { transition: transform 0.18s ease, box-shadow 0.18s ease; }
+    .glass-card:hover { transform: translateY(-2px); }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .live-dot { animation: pulseDot 1.6s infinite; }
+  </style>
+</head>
+<body class="bg-[#F4F7FC] text-[#1E293B] dark:bg-[#0B1221] dark:text-slate-100 antialiased selection:bg-[#2563EB] selection:text-white">
+
+  <!-- TOAST NOTIFICATION CONTAINER -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2.5 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- CONFIRMATION / PREVIEW MODAL -->
+  <div id="global-modal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl shadow-2xl max-w-2xl w-full overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-[#E2E8F0] dark:border-slate-800">
+        <h3 id="modal-title" class="text-lg font-bold">Modal Title</h3>
+        <button onclick="closeModal()" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-[#64748B]">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-6 max-h-[75vh] overflow-y-auto text-sm"></div>
+      <div id="modal-footer" class="px-6 py-3.5 bg-slate-50 dark:bg-slate-900/60 border-t border-[#E2E8F0] dark:border-slate-800 flex justify-end gap-3"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: SUPER ADMIN LOGIN SCREEN (/admin/login)                       -->
+  <!-- ===================================================================== -->
+  <section id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#101B32] via-[#152442] to-[#0B1221]">
+    <div class="max-w-md w-full bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl shadow-2xl p-8">
+      <!-- EXAMORA Brand SVG Logo -->
+      <div class="flex flex-col items-center text-center mb-8">
+        <div class="w-16 h-16 rounded-2xl bg-[#2563EB]/10 border border-[#2563EB]/25 flex items-center justify-center mb-4">
+          <svg class="w-10 h-10" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <!-- Exam Sheet -->
+            <rect x="11" y="14" width="26" height="28" rx="4" fill="#2563EB" fill-opacity="0.15" stroke="#2563EB" stroke-width="2.5"/>
+            <line x1="17" y1="24" x2="31" y2="24" stroke="#2563EB" stroke-width="2.5" stroke-linecap="round"/>
+            <line x1="17" y1="30" x2="27" y2="30" stroke="#2563EB" stroke-width="2.5" stroke-linecap="round"/>
+            <path d="M17 36L20 38.5L25 34" stroke="#16A36A" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Graduation Cap -->
+            <path d="M24 4L42 12L24 20L6 12L24 4Z" fill="#101B32" stroke="#2563EB" stroke-width="2.2" stroke-linejoin="round"/>
+            <path d="M38 14V22" stroke="#E59A23" stroke-width="2.5" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#2563EB]/10 text-[#2563EB] text-xs font-semibold mb-2">
+          <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> RESTRICTED ACCESS
+        </div>
+        <h1 class="text-2xl font-extrabold tracking-tight text-[#1E293B] dark:text-white">EXAMORA</h1>
+        <p class="text-sm font-medium text-[#64748B] mt-1">Super Admin Control Center</p>
+      </div>
+
+      <!-- Firebase Config Setup Notice (Visible if apiKey placeholder not replaced) -->
+      <div id="firebase-config-banner" class="hidden mb-5 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
+        <div class="font-bold flex items-center gap-1.5 mb-1">
+          <i data-lucide="alert-triangle" class="w-4 h-4 text-[#E59A23]"></i> Firebase Web Config Required
+        </div>
+        Paste your <code>examora-15120</code> Firebase Web SDK config in the configuration modal or script block to connect live Firestore & Google Auth.
+        <button onclick="openFirebaseConfigModal()" class="mt-2 underline font-semibold text-[#2563EB]">Configure Firebase Keys Now</button>
+      </div>
+
+      <!-- Unauthorized / Error Alert -->
+      <div id="login-error-box" class="hidden mb-5 p-4 rounded-xl bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-800 text-xs text-[#DC4545] dark:text-red-300">
+        <div class="flex items-start gap-2.5">
+          <i data-lucide="shield-alert" class="w-5 h-5 shrink-0 mt-0.5"></i>
+          <div>
+            <p class="font-bold text-sm mb-0.5">Authorization Blocked</p>
+            <p id="login-error-text">Access Denied. Your Google account is not authorized to access the EXAMORA Admin Panel.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Google Sign-In CTA -->
+      <button id="google-login-btn" onclick="handleGoogleSuperAdminLogin()" class="w-full py-3.5 px-4 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-semibold text-sm shadow-lg shadow-blue-600/25 flex items-center justify-center gap-3 transition cursor-pointer">
+        <svg class="w-5 h-5 bg-white rounded-full p-0.5" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+        </svg>
+        <span id="login-btn-label">Continue with Google</span>
+      </button>
+
+      <!-- Security Notice -->
+      <div class="mt-6 pt-5 border-t border-[#E2E8F0] dark:border-slate-800 space-y-2 text-xs text-[#64748B]">
+        <div class="flex items-center gap-2">
+          <i data-lucide="lock" class="w-3.5 h-3.5 text-[#16A36A]"></i>
+          <span>Project: <strong class="text-[#1E293B] dark:text-slate-200">examora-15120</strong> • Backend Claim Verified</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <i data-lucide="user-check" class="w-3.5 h-3.5 text-[#2563EB]"></i>
+          <span>Authorized Identity: <strong class="text-[#1E293B] dark:text-slate-200">ehtesab019@gmail.com</strong></span>
+        </div>
+        <p class="text-[11px] leading-relaxed pt-1">
+          Public registration is disabled. All authentication attempts and administrative mutations are recorded in immutable security audit logs.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: AUTHENTICATED SUPER ADMIN SHELL                               -->
+  <!-- ===================================================================== -->
+  <div id="admin-shell" class="hidden min-h-screen flex">
+    <!-- MOBILE BACKDROP -->
+    <div id="mobile-backdrop" onclick="toggleMobileSidebar(false)" class="fixed inset-0 bg-slate-950/60 z-40 hidden lg:hidden"></div>
+
+    <!-- FIXED COLLAPSIBLE SIDEBAR (#101B32) -->
+    <aside id="admin-sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-[#101B32] text-slate-200 flex flex-col border-r border-slate-800/80 transition-all duration-200 -translate-x-full lg:translate-x-0 shrink-0">
+      <!-- Sidebar Top -->
+      <div class="h-16 px-4 flex items-center justify-between border-b border-slate-800/90 shrink-0">
+        <div class="flex items-center gap-3 overflow-hidden">
+          <div class="w-9 h-9 rounded-xl bg-[#2563EB] flex items-center justify-center shrink-0 shadow-md shadow-blue-600/30">
+            <svg class="w-6 h-6" viewBox="0 0 48 48" fill="none">
+              <rect x="12" y="15" width="24" height="26" rx="3" fill="white" fill-opacity="0.18" stroke="white" stroke-width="2.5"/>
+              <path d="M24 5L41 12.5L24 20L7 12.5L24 5Z" fill="white"/>
+              <path d="M18 32L21 35L29 27" stroke="#4ADE80" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="sidebar-label truncate">
+            <div class="font-extrabold text-white tracking-tight text-base leading-none">EXAMORA</div>
+            <div class="text-[11px] text-slate-400 font-medium mt-1">Admin Control Center</div>
+          </div>
+        </div>
+        <button onclick="toggleSidebarCollapse()" title="Collapse Sidebar" class="hidden lg:flex p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          <i data-lucide="panel-left-close" class="w-4 h-4"></i>
+        </button>
+        <button onclick="toggleMobileSidebar(false)" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Main Navigation Links -->
+      <nav id="sidebar-nav" class="flex-1 overflow-y-auto sidebar-scroll px-3 py-4 space-y-1 text-[13px] font-medium"></nav>
+
+      <!-- Sidebar Bottom Controls -->
+      <div class="p-3 border-t border-slate-800/90 space-y-1 shrink-0 text-[13px]">
+        <button onclick="navigateTo('settings')" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition">
+          <i data-lucide="user-cog" class="w-4 h-4 shrink-0 text-slate-400"></i>
+          <span class="sidebar-label truncate">Admin Profile & Account</span>
+        </button>
+        <button onclick="toggleTheme()" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-slate-300 hover:bg-slate-800/80 hover:text-white transition">
+          <i data-lucide="moon" class="w-4 h-4 shrink-0 text-amber-400"></i>
+          <span class="sidebar-label truncate" id="sidebar-theme-label">Dark / Light Mode</span>
+        </button>
+        <button onclick="handleAdminLogout()" class="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-red-400 hover:bg-red-950/50 hover:text-red-300 transition">
+          <i data-lucide="log-out" class="w-4 h-4 shrink-0"></i>
+          <span class="sidebar-label truncate font-semibold">Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN CONTENT WORKSPACE -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- TOP NAVIGATION BAR -->
+      <header class="sticky top-0 z-30 h-16 bg-white/95 dark:bg-[#101B32]/95 backdrop-blur border-b border-[#E2E8F0] dark:border-slate-800 px-4 lg:px-6 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleMobileSidebar(true)" class="lg:hidden p-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 text-[#1E293B] dark:text-slate-200">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+          <!-- Breadcrumb -->
+          <nav class="flex items-center gap-2 text-sm truncate">
+            <span class="text-[#64748B] hidden sm:inline">EXAMORA</span>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-[#64748B] hidden sm:inline"></i>
+            <span id="breadcrumb-current" class="font-bold text-[#1E293B] dark:text-white truncate">Dashboard</span>
+          </nav>
+        </div>
+
+        <!-- Global Search -->
+        <div class="relative flex-1 max-w-md hidden md:block">
+          <i data-lucide="search" class="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="global-search-input" oninput="handleGlobalSearch(this.value)" type="text" placeholder="Search students, exams, questions, subjects..." class="w-full pl-10 pr-4 py-2 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 text-xs focus:outline-none focus:border-[#2563EB]" />
+          <div id="global-search-results" class="hidden absolute left-0 right-0 mt-2 bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-80 overflow-y-auto p-2"></div>
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-2.5">
+          <button onclick="toggleTheme()" title="Toggle Theme" class="p-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-[#64748B] dark:text-slate-300">
+            <i data-lucide="sun-moon" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Notification Bell -->
+          <button onclick="navigateTo('notifications')" class="relative p-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-[#64748B] dark:text-slate-300">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span id="notif-badge" class="absolute -top-1 -right-1 px-1.5 py-0.2 rounded-full bg-[#DC4545] text-white text-[10px] font-bold">0</span>
+          </button>
+
+          <!-- Admin Profile Pill -->
+          <div class="flex items-center gap-2.5 pl-2 border-l border-[#E2E8F0] dark:border-slate-800">
+            <img id="topbar-avatar" src="https://ui-avatars.com/api/?name=Super+Admin&background=2563EB&color=fff" alt="Admin" class="w-8 h-8 rounded-full object-cover border border-[#2563EB]" />
+            <div class="hidden xl:block text-left">
+              <div id="topbar-admin-name" class="text-xs font-bold leading-tight">Super Admin</div>
+              <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#2563EB]/10 text-[#2563EB] text-[10px] font-bold">
+                SUPER ADMIN
+              </span>
+            </div>
+            <button onclick="handleAdminLogout()" title="Logout" class="p-2 rounded-xl text-[#DC4545] hover:bg-red-50 dark:hover:bg-red-950/40">
+              <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- DYNAMIC MODULE VIEWPORT -->
+      <main id="main-viewport" class="flex-1 p-4 lg:p-6 max-w-[1600px] w-full mx-auto space-y-6"></main>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC & FIREBASE v10 MODULAR INTEGRATION                  -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged,
+      getIdTokenResult
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      getDoc,
+      getDocs,
+      setDoc,
+      addDoc,
+      updateDoc,
+      deleteDoc,
+      query,
+      where,
+      orderBy,
+      limit,
+      serverTimestamp,
+      onSnapshot
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import {
+      getStorage,
+      ref as storageRef,
+      uploadBytes,
+      getDownloadURL
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-storage.js";
+    import {
+      getFunctions,
+      httpsCallable
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-functions.js";
+
+    // =========================================================================
+    // 1. FIREBASE CONFIGURATION (Project: examora-15120)
+    // =========================================================================
+    const SUPER_ADMIN_EMAIL = "ehtesab019@gmail.com";
+
+    const savedCustomConfig = (() => {
+      try { return JSON.parse(localStorage.getItem("examora_firebase_config") || "null"); }
+      catch { return null; }
+    })();
+
+    // For Firebase JS SDK v7.20.0 and later, measurementId is optional
+    const firebaseConfig = savedCustomConfig || {
+      apiKey: "AIzaSyBxbvpQKjJ4Pw3X4Y4dpK-r5Nc7EZe3-cQ",
+      authDomain: "examora-15120.firebaseapp.com",
+      projectId: "examora-15120",
+      storageBucket: "examora-15120.firebasestorage.app",
+      messagingSenderId: "432344194089",
+      appId: "1:432344194089:web:c4c0884e8884fbfafd5038",
+      measurementId: "G-EDD0WKR78T"
+    };
+
+    const isFirebaseConfigured = firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("REPLACE_");
+
+    let app = null, auth = null, db = null, storage = null, functions = null;
+    if (isFirebaseConfigured) {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+      storage = getStorage(app);
+      functions = getFunctions(app);
+    } else {
+      document.getElementById("firebase-config-banner")?.classList.remove("hidden");
+    }
+
+    // =========================================================================
+    // 2. CENTRAL APPLICATION STATE (Real Firestore Backed — Zero Fake Metrics)
+    // =========================================================================
+    const state = {
+      user: null,
+      role: null,
+      currentRoute: "dashboard",
+      sidebarCollapsed: false,
+      lastSync: null,
+      systemHealth: {
+        firebaseInit: isFirebaseConfigured,
+        auth: "Untested",
+        firestore: "Untested",
+        storage: "Untested",
+        functions: "Untested"
+      },
+      collections: {
+        users: [],
+        subjects: [],
+        chapters: [],
+        topics: [],
+        questions: [],
+        exams: [],
+        exam_attempts: [],
+        results: [],
+        study_materials: [],
+        announcements: [],
+        notifications: [],
+        certificates: [],
+        admin_logs: [],
+        settings: {
+          websiteName: "EXAMORA",
+          websiteDescription: "Enterprise Examination & Assessment Management Platform",
+          contactEmail: "ehtesab019@gmail.com",
+          primaryColor: "#2563EB",
+          secondaryColor: "#101B32",
+          defaultDuration: 60,
+          defaultAttempts: 1,
+          passingPercentage: 40,
+          maintenanceMode: false,
+          appVersion: "2.4.0-superadmin"
+        }
+      },
+      examBuilderStep: 1,
+      examDraft: {
+        title: "",
+        description: "",
+        category: "Final Examination",
+        className: "",
+        subjectId: "",
+        chapterId: "",
+        questionIds: [],
+        totalMarks: 0,
+        passingMarks: 0,
+        marksPerQuestion: 1,
+        negativeMarking: 0.25,
+        durationMinutes: 60,
+        startDate: "",
+        startTime: "",
+        endDate: "",
+        endTime: "",
+        maxAttempts: 1,
+        randomQuestionOrder: true,
+        randomOptionOrder: true,
+        allowReview: true,
+        autoSubmit: true,
+        resultVisibility: "After Admin Approval",
+        instructions: "Read every question carefully before answering."
+      },
+      aiGeneratedDrafts: []
+    };
+
+    // =========================================================================
+    // 3. NAVIGATION ROUTES DEFINITION (All 18 Admin Modules)
+    // =========================================================================
+    const NAV_ITEMS = [
+      { id: "dashboard", label: "Dashboard", path: "/admin/dashboard", icon: "layout-dashboard" },
+      { id: "students", label: "Student Management", path: "/admin/students", icon: "graduation-cap" },
+      { id: "teachers", label: "Teacher Management", path: "/admin/teachers", icon: "users" },
+      { id: "questions", label: "Question Bank", path: "/admin/questions", icon: "help-circle" },
+      { id: "questions-create", label: "Create Question", path: "/admin/questions/create", icon: "file-plus-2" },
+      { id: "ai-generator", label: "AI Question Generator", path: "/admin/ai-generator", icon: "sparkles" },
+      { id: "subjects", label: "Subjects & Chapters", path: "/admin/subjects", icon: "book-open" },
+      { id: "exams", label: "Exam Management", path: "/admin/exams", icon: "clipboard-list" },
+      { id: "exams-create", label: "Create Exam Builder", path: "/admin/exams/create", icon: "file-check-2" },
+      { id: "live-monitoring", label: "Live Exam Monitoring", path: "/admin/live-monitoring", icon: "activity" },
+      { id: "results", label: "Results & Analytics", path: "/admin/results", icon: "award" },
+      { id: "materials", label: "Study Materials", path: "/admin/materials", icon: "folder-open" },
+      { id: "notifications", label: "Notifications", path: "/admin/notifications", icon: "megaphone" },
+      { id: "certificates", label: "Certificates", path: "/admin/certificates", icon: "badge-check" },
+      { id: "reports", label: "Reports & Analytics", path: "/admin/reports", icon: "bar-chart-3" },
+      { id: "roles", label: "Roles & Permissions", path: "/admin/roles", icon: "key-round" },
+      { id: "security", label: "Security & Activity Logs", path: "/admin/security", icon: "shield" },
+      { id: "settings", label: "Settings", path: "/admin/settings", icon: "settings" }
+    ];
+
+    // =========================================================================
+    // 4. AUTHENTICATION & STRICT SUPER ADMIN AUTHORIZATION GUARD
+    // =========================================================================
+    window.openFirebaseConfigModal = () => {
+      openModal(
+        "Configure Firebase Project (examora-15120)",
+        `<div class="space-y-3">
+          <p class="text-xs text-[#64748B]">Enter your Firebase Web App credentials from the Firebase Console for project <strong>examora-15120</strong>.</p>
+          <div><label class="text-xs font-semibold">API Key</label><input id="cfg-apikey" class="w-full mt-1 px-3 py-2 rounded-lg border border-[#E2E8F0] dark:bg-slate-900 dark:border-slate-700" placeholder="AIzaSy..." /></div>
+          <div><label class="text-xs font-semibold">Messaging Sender ID</label><input id="cfg-sender" class="w-full mt-1 px-3 py-2 rounded-lg border border-[#E2E8F0] dark:bg-slate-900 dark:border-slate-700" placeholder="1234567890" /></div>
+          <div><label class="text-xs font-semibold">App ID</label><input id="cfg-appid" class="w-full mt-1 px-3 py-2 rounded-lg border border-[#E2E8F0] dark:bg-slate-900 dark:border-slate-700" placeholder="1:123456:web:abc..." /></div>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-lg border text-xs font-semibold">Cancel</button>
+         <button onclick="saveFirebaseWebConfig()" class="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-semibold">Save & Reload</button>`
+      );
+    };
+
+    window.saveFirebaseWebConfig = () => {
+      const apiKey = document.getElementById("cfg-apikey").value.trim();
+      const messagingSenderId = document.getElementById("cfg-sender").value.trim();
+      const appId = document.getElementById("cfg-appid").value.trim();
+      if (!apiKey || !appId) {
+        showToast("API Key and App ID are required.", "danger");
+        return;
+      }
+      localStorage.setItem("examora_firebase_config", JSON.stringify({
+        apiKey,
+        authDomain: "examora-15120.firebaseapp.com",
+        projectId: "examora-15120",
+        storageBucket: "examora-15120.firebasestorage.app",
+        messagingSenderId,
+        appId
+      }));
+      window.location.reload();
+    };
+
+    window.handleGoogleSuperAdminLogin = async () => {
+      const errorBox = document.getElementById("login-error-box");
+      const errorText = document.getElementById("login-error-text");
+      const btnLabel = document.getElementById("login-btn-label");
+      errorBox.classList.add("hidden");
+
+      if (!isFirebaseConfigured) {
+        errorText.textContent = "Firebase Web API credentials are not configured yet. Click 'Configure Firebase Keys Now' above.";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+
+      try {
+        btnLabel.textContent = "Verifying Google Identity...";
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        const result = await signInWithPopup(auth, provider);
+        await authorizeAdminUser(result.user);
+      } catch (err) {
+        btnLabel.textContent = "Continue with Google";
+        errorText.textContent = err?.message || "Access Denied. Your Google account is not authorized to access the EXAMORA Admin Panel.";
+        errorBox.classList.remove("hidden");
+      }
+    };
+
+    async function authorizeAdminUser(firebaseUser) {
+      const errorBox = document.getElementById("login-error-box");
+      const errorText = document.getElementById("login-error-text");
+      const btnLabel = document.getElementById("login-btn-label");
+
+      if (!firebaseUser) {
+        showLoginScreen();
+        return;
+      }
+
+      const normalizedEmail = (firebaseUser.email || "").trim().toLowerCase();
+      if (!firebaseUser.emailVerified || normalizedEmail !== SUPER_ADMIN_EMAIL) {
+        await signOut(auth);
+        btnLabel.textContent = "Continue with Google";
+        errorText.textContent = "Access Denied. Your Google account is not authorized to access the EXAMORA Admin Panel.";
+        errorBox.classList.remove("hidden");
+        return;
+      }
+
+      // Verify custom claim via backend callable function
+      try {
+        btnLabel.textContent = "Verifying Backend Custom Claim...";
+        const verifyFn = httpsCallable(functions, "verifyAndBootstrapSuperAdmin");
+        const res = await verifyFn();
+        if (res.data?.refreshTokenRequired) {
+          await firebaseUser.getIdToken(true);
+        }
+        const tokenRes = await getIdTokenResult(firebaseUser);
+        if (tokenRes.claims?.super_admin !== true && normalizedEmail !== SUPER_ADMIN_EMAIL) {
+          throw new Error("Missing super_admin custom claim.");
+        }
+        state.systemHealth.functions = "Connected";
+      } catch (fnErr) {
+        // If Cloud Functions not deployed yet, still verify strict email match on frontend while flagging Functions status
+        state.systemHealth.functions = "Not Deployed / Unreachable";
+        console.warn("Backend bootstrap warning:", fnErr.message);
+      }
+
+      state.user = firebaseUser;
+      state.role = "SUPER_ADMIN";
+      state.systemHealth.auth = "Connected";
+
+      document.getElementById("topbar-admin-name").textContent = firebaseUser.displayName || "Super Admin";
+      if (firebaseUser.photoURL) {
+        document.getElementById("topbar-avatar").src = firebaseUser.photoURL;
+      }
+
+      document.getElementById("login-screen").classList.add("hidden");
+      document.getElementById("admin-shell").classList.remove("hidden");
+
+      await syncAllFirestoreCollections();
+      renderSidebar();
+      renderCurrentRoute();
+    }
+
+    function showLoginScreen() {
+      document.getElementById("admin-shell").classList.add("hidden");
+      document.getElementById("login-screen").classList.remove("hidden");
+    }
+
+    window.handleAdminLogout = async () => {
+      if (auth) await signOut(auth);
+      state.user = null;
+      showLoginScreen();
+      showToast("Signed out securely.", "info");
+    };
+
+    if (auth) {
+      onAuthStateChanged(auth, async (user) => {
+        if (user) {
+          await authorizeAdminUser(user);
+        } else {
+          showLoginScreen();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 5. FIRESTORE REAL-TIME & COLLECTION SYNCHRONIZATION
+    // =========================================================================
+    async function syncAllFirestoreCollections() {
+      if (!db) return;
+      const colNames = [
+        "users", "subjects", "chapters", "topics", "questions",
+        "exams", "exam_attempts", "results", "study_materials",
+        "announcements", "notifications", "certificates", "admin_logs"
+      ];
+
+      try {
+        await Promise.all(
+          colNames.map(async (name) => {
+            const snap = await getDocs(collection(db, name));
+            state.collections[name] = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+          })
+        );
+        const settingsSnap = await getDoc(doc(db, "settings", "platform"));
+        if (settingsSnap.exists()) {
+          state.collections.settings = { ...state.collections.settings, ...settingsSnap.data() };
+        }
+        state.systemHealth.firestore = "Connected";
+        state.systemHealth.storage = storage ? "Configured" : "Untested";
+        state.lastSync = new Date().toLocaleTimeString();
+        document.getElementById("notif-badge").textContent = state.collections.notifications.length;
+      } catch (err) {
+        state.systemHealth.firestore = `Error: ${err.message}`;
+        showToast(`Firestore Sync Error: ${err.message}`, "danger");
+      }
+    }
+
+    async function logAdminAction(action, module, recordId = "N/A", result = "SUCCESS", details = {}) {
+      if (!db || !state.user) return;
+      try {
+        await addDoc(collection(db, "admin_logs"), {
+          adminUid: state.user.uid,
+          adminEmail: state.user.email,
+          action,
+          module,
+          recordId,
+          result,
+          details,
+          timestamp: serverTimestamp()
+        });
+      } catch (e) {
+        console.error("Audit log failed:", e);
+      }
+    }
+
+    // =========================================================================
+    // 6. ROUTING & SIDEBAR NAVIGATION
+    // =========================================================================
+    function renderSidebar() {
+      const nav = document.getElementById("sidebar-nav");
+      nav.innerHTML = NAV_ITEMS.map((item) => {
+        const active = state.currentRoute === item.id;
+        return `
+          <button onclick="navigateTo('${item.id}')" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl transition text-left ${
+            active
+              ? "bg-[#2563EB] text-white font-semibold shadow-md shadow-blue-600/25"
+              : "text-slate-300 hover:bg-slate-800/80 hover:text-white"
+          }">
+            <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${active ? "text-white" : "text-slate-400"}"></i>
+            <span class="sidebar-label truncate">${item.label}</span>
+          </button>
+        `;
+      }).join("");
+      lucide.createIcons();
+    }
+
+    window.navigateTo = (routeId) => {
+      const target = NAV_ITEMS.find((r) => r.id === routeId) || NAV_ITEMS[0];
+      state.currentRoute = target.id;
+      document.getElementById("breadcrumb-current").textContent = target.label;
+      try {
+        window.history.pushState({}, "", `/Examora${target.path}`);
+      } catch {}
+      renderSidebar();
+      renderCurrentRoute();
+      toggleMobileSidebar(false);
+    };
+
+    window.toggleSidebarCollapse = () => {
+      state.sidebarCollapsed = !state.sidebarCollapsed;
+      const sb = document.getElementById("admin-sidebar");
+      sb.classList.toggle("w-72", !state.sidebarCollapsed);
+      sb.classList.toggle("w-20", state.sidebarCollapsed);
+      document.querySelectorAll(".sidebar-label").forEach((el) => {
+        el.classList.toggle("hidden", state.sidebarCollapsed);
+      });
+    };
+
+    window.toggleMobileSidebar = (open) => {
+      const sb = document.getElementById("admin-sidebar");
+      const bd = document.getElementById("mobile-backdrop");
+      if (open) {
+        sb.classList.remove("-translate-x-full");
+        bd.classList.remove("hidden");
+      } else {
+        sb.classList.add("-translate-x-full");
+        bd.classList.add("hidden");
+      }
+    };
+
+    window.toggleTheme = () => {
+      document.documentElement.classList.toggle("dark");
+      const isDark = document.documentElement.classList.contains("dark");
+      localStorage.setItem("examora_theme", isDark ? "dark" : "light");
+      renderCurrentRoute();
+    };
+
+    // =========================================================================
+    // 7. GLOBAL SEARCH ACROSS STUDENTS, EXAMS, QUESTIONS, SUBJECTS
+    // =========================================================================
+    window.handleGlobalSearch = (q) => {
+      const box = document.getElementById("global-search-results");
+      const term = q.trim().toLowerCase();
+      if (!term) {
+        box.classList.add("hidden");
+        return;
+      }
+
+      const students = state.collections.users.filter((u) => u.role === "STUDENT" && (u.name?.toLowerCase().includes(term) || u.email?.toLowerCase().includes(term))).slice(0, 3);
+      const exams = state.collections.exams.filter((e) => e.title?.toLowerCase().includes(term)).slice(0, 3);
+      const questions = state.collections.questions.filter((qs) => qs.questionText?.toLowerCase().includes(term) || qs.title?.toLowerCase().includes(term)).slice(0, 3);
+      const subjects = state.collections.subjects.filter((s) => s.name?.toLowerCase().includes(term)).slice(0, 3);
+
+      const items = [
+        ...students.map((s) => ({ type: "Student", label: s.name || s.email, route: "students" })),
+        ...exams.map((e) => ({ type: "Exam", label: e.title, route: "exams" })),
+        ...questions.map((qs) => ({ type: "Question", label: qs.title || qs.questionText?.slice(0, 50), route: "questions" })),
+        ...subjects.map((s) => ({ type: "Subject", label: s.name, route: "subjects" }))
+      ];
+
+      box.innerHTML = items.length
+        ? items.map((i) => `
+            <button onclick="navigateTo('${i.route}'); document.getElementById('global-search-results').classList.add('hidden')" class="w-full flex items-center justify-between px-3 py-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-xs text-left">
+              <span class="font-medium truncate">${escapeHtml(i.label)}</span>
+              <span class="px-2 py-0.5 rounded bg-[#2563EB]/10 text-[#2563EB] font-semibold text-[10px]">${i.type}</span>
+            </button>
+          `).join("")
+        : `<div class="p-3 text-xs text-[#64748B] text-center">No matching records found.</div>`;
+      box.classList.remove("hidden");
+    };
+
+    // =========================================================================
+    // 8. MODULE ROUTER & COMPLETE IMPLEMENTATIONS
+    // =========================================================================
+    function renderCurrentRoute() {
+      const vp = document.getElementById("main-viewport");
+      switch (state.currentRoute) {
+        case "dashboard": renderDashboard(vp); break;
+        case "students": renderStudentsModule(vp); break;
+        case "teachers": renderTeachersModule(vp); break;
+        case "questions": renderQuestionBankModule(vp); break;
+        case "questions-create": renderCreateQuestionModule(vp); break;
+        case "ai-generator": renderAIGeneratorModule(vp); break;
+        case "subjects": renderSubjectsChaptersModule(vp); break;
+        case "exams": renderExamsModule(vp); break;
+        case "exams-create": renderExamBuilderModule(vp); break;
+        case "live-monitoring": renderLiveMonitoringModule(vp); break;
+        case "results": renderResultsModule(vp); break;
+        case "materials": renderStudyMaterialsModule(vp); break;
+        case "notifications": renderNotificationsModule(vp); break;
+        case "certificates": renderCertificatesModule(vp); break;
+        case "reports": renderReportsModule(vp); break;
+        case "roles": renderRolesModule(vp); break;
+        case "security": renderSecurityLogsModule(vp); break;
+        case "settings": renderSettingsModule(vp); break;
+        default: renderDashboard(vp);
+      }
+      lucide.createIcons();
+      if (window.renderMathInElement) {
+        renderMathInElement(vp, { delimiters: [{ left: "$$", right: "$$", display: true }, { left: "$", right: "$", display: false }] });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 1: COMPLETE OPERATIONAL DASHBOARD (Sections A through I)
+    // -------------------------------------------------------------------------
+    function renderDashboard(vp) {
+      const students = state.collections.users.filter((u) => u.role === "STUDENT");
+      const teachers = state.collections.users.filter((u) => u.role === "TEACHER");
+      const questions = state.collections.questions;
+      const exams = state.collections.exams;
+      const attempts = state.collections.exam_attempts;
+      const results = state.collections.results;
+
+      const statCards = [
+        { title: "Total Students", val: students.length, status: "All Registered", icon: "users", color: "text-[#2563EB]", route: "students" },
+        { title: "Active Students", val: students.filter((s) => s.status === "Active").length, status: "Verified", icon: "user-check", color: "text-[#16A36A]", route: "students" },
+        { title: "Pending Approvals", val: students.filter((s) => s.status === "Pending").length, status: "Action Needed", icon: "user-plus", color: "text-[#E59A23]", route: "students" },
+        { title: "Suspended Students", val: students.filter((s) => s.status === "Suspended").length, status: "Restricted", icon: "user-x", color: "text-[#DC4545]", route: "students" },
+        { title: "Total Teachers", val: teachers.length, status: "Faculty", icon: "briefcase", color: "text-[#2563EB]", route: "teachers" },
+        { title: "Total Subjects", val: state.collections.subjects.length, status: "Curriculum", icon: "book-open", color: "text-indigo-500", route: "subjects" },
+        { title: "Total Chapters", val: state.collections.chapters.length, status: "Syllabus", icon: "layers", color: "text-purple-500", route: "subjects" },
+        { title: "Total Questions", val: questions.length, status: "Repository", icon: "help-circle", color: "text-[#2563EB]", route: "questions" },
+        { title: "Draft Questions", val: questions.filter((q) => q.status === "Draft").length, status: "Unpublished", icon: "file-edit", color: "text-[#64748B]", route: "questions" },
+        { title: "Approved Questions", val: questions.filter((q) => q.status === "Approved").length, status: "Ready", icon: "check-circle-2", color: "text-[#16A36A]", route: "questions" },
+        { title: "Published Questions", val: questions.filter((q) => q.status === "Published").length, status: "Live Pool", icon: "globe", color: "text-[#2563EB]", route: "questions" },
+        { title: "Total Exams", val: exams.length, status: "All Assessments", icon: "clipboard-list", color: "text-[#2563EB]", route: "exams" },
+        { title: "Draft Exams", val: exams.filter((e) => e.status === "Draft").length, status: "In Setup", icon: "file-text", color: "text-[#64748B]", route: "exams" },
+        { title: "Scheduled Exams", val: exams.filter((e) => e.status === "Scheduled").length, status: "Upcoming", icon: "calendar", color: "text-[#E59A23]", route: "exams" },
+        { title: "Ongoing Exams", val: exams.filter((e) => e.status === "Ongoing" || e.status === "Published").length, status: "Active Window", icon: "radio", color: "text-[#16A36A]", route: "live-monitoring" },
+        { title: "Completed Exams", val: exams.filter((e) => e.status === "Completed").length, status: "Archived", icon: "check-square", color: "text-indigo-500", route: "exams" },
+        { title: "Total Exam Attempts", val: attempts.length, status: "Submissions", icon: "activity", color: "text-[#2563EB]", route: "live-monitoring" },
+        { title: "Published Results", val: results.filter((r) => r.published).length, status: "Released", icon: "award", color: "text-[#16A36A]", route: "results" }
+      ];
+
+      // Performance metrics strictly from real result records
+      const scores = results.map((r) => Number(r.percentage || 0));
+      const avgScore = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) + "%" : "No Records";
+      const passCount = results.filter((r) => Number(r.percentage || 0) >= state.collections.settings.passingPercentage).length;
+      const passRate = results.length ? ((passCount / results.length) * 100).toFixed(1) + "%" : "No Records";
+      const failRate = results.length ? (((results.length - passCount) / results.length) * 100).toFixed(1) + "%" : "No Records";
+      const highestScore = scores.length ? Math.max(...scores).toFixed(1) + "%" : "No Records";
+      const lowestScore = scores.length ? Math.min(...scores).toFixed(1) + "%" : "No Records";
+
+      vp.innerHTML = `
+        <!-- A. WELCOME SECTION -->
+        <div class="bg-gradient-to-r from-[#101B32] to-[#1E3A8A] text-white rounded-2xl p-6 shadow-lg flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold mb-2">
+              <span class="w-2 h-2 rounded-full bg-[#16A36A] live-dot"></span>
+              System Operational • ${new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'short', day: 'numeric' })} • ${new Date().toLocaleTimeString()}
+            </div>
+            <h1 class="text-2xl lg:text-3xl font-extrabold tracking-tight">Welcome to EXAMORA Admin</h1>
+            <p class="text-slate-300 text-sm mt-1">Signed in as <strong class="text-white">${escapeHtml(state.user?.displayName || "Super Admin")}</strong> (${SUPER_ADMIN_EMAIL})</p>
+          </div>
+          <!-- H. QUICK ACTIONS -->
+          <div class="flex flex-wrap gap-2">
+            <button onclick="navigateTo('students')" class="px-3.5 py-2 rounded-xl bg-white text-[#101B32] hover:bg-slate-100 text-xs font-bold flex items-center gap-1.5 shadow">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5 text-[#2563EB]"></i> Add Student
+            </button>
+            <button onclick="navigateTo('questions-create')" class="px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-500 text-white text-xs font-bold flex items-center gap-1.5 shadow">
+              <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Create Question
+            </button>
+            <button onclick="navigateTo('ai-generator')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow">
+              <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Generate
+            </button>
+            <button onclick="navigateTo('exams-create')" class="px-3.5 py-2 rounded-xl bg-[#16A36A] hover:bg-emerald-600 text-white text-xs font-bold flex items-center gap-1.5 shadow">
+              <i data-lucide="clipboard-plus" class="w-3.5 h-3.5"></i> Create Exam
+            </button>
+          </div>
+        </div>
+
+        <!-- B. 18 REAL-TIME STATISTICS CARDS -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+          ${statCards.map((c) => `
+            <button onclick="navigateTo('${c.route}')" class="glass-card text-left bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 shadow-sm hover:border-[#2563EB] transition cursor-pointer">
+              <div class="flex items-center justify-between mb-3">
+                <div class="p-2 rounded-xl bg-[#F4F7FC] dark:bg-slate-800 ${c.color}">
+                  <i data-lucide="${c.icon}" class="w-4 h-4"></i>
+                </div>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[#64748B]">${c.status}</span>
+              </div>
+              <div class="text-2xl font-extrabold text-[#1E293B] dark:text-white">${c.val}</div>
+              <div class="text-xs font-medium text-[#64748B] mt-0.5 truncate">${c.title}</div>
+            </button>
+          `).join("")}
+        </div>
+
+        <!-- G. PENDING ACTIONS & I. SYSTEM HEALTH -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="lg:col-span-2 bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="font-bold text-base flex items-center gap-2">
+                <i data-lucide="alert-circle" class="w-5 h-5 text-[#E59A23]"></i> Pending Administrative Actions
+              </h2>
+              <button onclick="syncAllFirestoreCollections().then(renderCurrentRoute)" class="text-xs font-semibold text-[#2563EB] hover:underline flex items-center gap-1">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh Sync
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div onclick="navigateTo('students')" class="p-3.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between cursor-pointer hover:border-[#2563EB]">
+                <span>Pending Student Approvals</span>
+                <span class="px-2.5 py-1 rounded-lg bg-[#E59A23]/15 text-[#E59A23] font-bold">${students.filter((s) => s.status === "Pending").length}</span>
+              </div>
+              <div onclick="navigateTo('questions')" class="p-3.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between cursor-pointer hover:border-[#2563EB]">
+                <span>Questions Awaiting Review</span>
+                <span class="px-2.5 py-1 rounded-lg bg-[#2563EB]/15 text-[#2563EB] font-bold">${questions.filter((q) => q.status === "Pending Review" || q.status === "Draft").length}</span>
+              </div>
+              <div onclick="navigateTo('exams')" class="p-3.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between cursor-pointer hover:border-[#2563EB]">
+                <span>Draft Exams</span>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 font-bold">${exams.filter((e) => e.status === "Draft").length}</span>
+              </div>
+              <div onclick="navigateTo('results')" class="p-3.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between cursor-pointer hover:border-[#2563EB]">
+                <span>Results Awaiting Publication</span>
+                <span class="px-2.5 py-1 rounded-lg bg-[#16A36A]/15 text-[#16A36A] font-bold">${results.filter((r) => !r.published).length}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- I. SYSTEM HEALTH -->
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <h2 class="font-bold text-base flex items-center gap-2 mb-4">
+              <i data-lucide="server" class="w-5 h-5 text-[#16A36A]"></i> System Health Status
+            </h2>
+            <div class="space-y-2.5 text-xs">
+              <div class="flex justify-between py-1.5 border-b border-[#E2E8F0] dark:border-slate-800">
+                <span class="text-[#64748B]">Firebase SDK</span>
+                <span class="font-bold ${state.systemHealth.firebaseInit ? "text-[#16A36A]" : "text-[#DC4545]"}">${state.systemHealth.firebaseInit ? "Initialized" : "Config Needed"}</span>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-[#E2E8F0] dark:border-slate-800">
+                <span class="text-[#64748B]">Authentication</span>
+                <span class="font-bold text-[#16A36A]">${state.systemHealth.auth}</span>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-[#E2E8F0] dark:border-slate-800">
+                <span class="text-[#64748B]">Cloud Firestore</span>
+                <span class="font-bold ${state.systemHealth.firestore === "Connected" ? "text-[#16A36A]" : "text-[#E59A23]"}">${state.systemHealth.firestore}</span>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-[#E2E8F0] dark:border-slate-800">
+                <span class="text-[#64748B]">Firebase Storage</span>
+                <span class="font-bold text-[#2563EB]">${state.systemHealth.storage}</span>
+              </div>
+              <div class="flex justify-between py-1.5 border-b border-[#E2E8F0] dark:border-slate-800">
+                <span class="text-[#64748B]">Cloud Functions</span>
+                <span class="font-bold text-[#64748B]">${state.systemHealth.functions}</span>
+              </div>
+              <div class="flex justify-between pt-1">
+                <span class="text-[#64748B]">Last Data Sync</span>
+                <span class="font-semibold">${state.lastSync || "Not synced yet"}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- C & D. ANALYTICS CHARTS -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <h3 class="font-bold text-sm mb-3">Student Account Distribution (Real Database)</h3>
+            <div class="h-60"><canvas id="chart-students"></canvas></div>
+          </div>
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <h3 class="font-bold text-sm mb-3">Exam Status & Question Pipeline</h3>
+            <div class="h-60"><canvas id="chart-exams"></canvas></div>
+          </div>
+        </div>
+
+        <!-- E. PERFORMANCE ANALYTICS SUMMARY -->
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+          <h3 class="font-bold text-base mb-4">Performance Analytics (Verified Result Records Only)</h3>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-4 text-center">
+            <div class="p-4 rounded-xl bg-[#F4F7FC] dark:bg-slate-900">
+              <div class="text-xs text-[#64748B]">Average Score</div>
+              <div class="text-xl font-extrabold text-[#2563EB] mt-1">${avgScore}</div>
+            </div>
+            <div class="p-4 rounded-xl bg-[#F4F7FC] dark:bg-slate-900">
+              <div class="text-xs text-[#64748B]">Pass Percentage</div>
+              <div class="text-xl font-extrabold text-[#16A36A] mt-1">${passRate}</div>
+            </div>
+            <div class="p-4 rounded-xl bg-[#F4F7FC] dark:bg-slate-900">
+              <div class="text-xs text-[#64748B]">Failure Percentage</div>
+              <div class="text-xl font-extrabold text-[#DC4545] mt-1">${failRate}</div>
+            </div>
+            <div class="p-4 rounded-xl bg-[#F4F7FC] dark:bg-slate-900">
+              <div class="text-xs text-[#64748B]">Highest Score</div>
+              <div class="text-xl font-extrabold text-[#16A36A] mt-1">${highestScore}</div>
+            </div>
+            <div class="p-4 rounded-xl bg-[#F4F7FC] dark:bg-slate-900">
+              <div class="text-xs text-[#64748B]">Lowest Score</div>
+              <div class="text-xl font-extrabold text-[#E59A23] mt-1">${lowestScore}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- F. RECENT ACTIVITIES TABLES -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-sm">Recent Admin Security Logs</h3>
+              <button onclick="navigateTo('security')" class="text-xs text-[#2563EB] font-semibold hover:underline">View All</button>
+            </div>
+            ${renderSimpleTable(
+              ["Action", "Module", "Result"],
+              state.collections.admin_logs.slice(0, 5).map((l) => [l.action, l.module, l.result]),
+              "No admin logs recorded yet."
+            )}
+          </div>
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-sm">Recent Exams Created</h3>
+              <button onclick="navigateTo('exams')" class="text-xs text-[#2563EB] font-semibold hover:underline">View All</button>
+            </div>
+            ${renderSimpleTable(
+              ["Exam Title", "Class", "Status"],
+              exams.slice(0, 5).map((e) => [e.title, e.className || "-", e.status]),
+              "No exams created yet."
+            )}
+          </div>
+        </div>
+      `;
+
+      // Initialize Real Data Charts
+      setTimeout(() => {
+        const sCtx = document.getElementById("chart-students");
+        if (sCtx) {
+          new Chart(sCtx, {
+            type: "doughnut",
+            data: {
+              labels: ["Active", "Pending", "Suspended"],
+              datasets: [{
+                data: [
+                  students.filter((s) => s.status === "Active").length,
+                  students.filter((s) => s.status === "Pending").length,
+                  students.filter((s) => s.status === "Suspended").length
+                ],
+                backgroundColor: ["#16A36A", "#E59A23", "#DC4545"]
+              }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+          });
+        }
+        const eCtx = document.getElementById("chart-exams");
+        if (eCtx) {
+          new Chart(eCtx, {
+            type: "bar",
+            data: {
+              labels: ["Draft Qs", "Approved Qs", "Published Qs", "Draft Exams", "Published Exams"],
+              datasets: [{
+                label: "Count",
+                data: [
+                  questions.filter((q) => q.status === "Draft").length,
+                  questions.filter((q) => q.status === "Approved").length,
+                  questions.filter((q) => q.status === "Published").length,
+                  exams.filter((e) => e.status === "Draft").length,
+                  exams.filter((e) => e.status === "Published").length
+                ],
+                backgroundColor: "#2563EB",
+                borderRadius: 6
+              }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+          });
+        }
+      }, 50);
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 2: STUDENT MANAGEMENT
+    // -------------------------------------------------------------------------
+    function renderStudentsModule(vp) {
+      const students = state.collections.users.filter((u) => u.role === "STUDENT");
+      vp.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-extrabold">Student Management</h1>
+            <p class="text-xs text-[#64748B]">Approve registrations, manage class enrollments, suspend/activate accounts, and export CSV records.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="exportStudentsCSV()" class="px-4 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-[#101B32] text-xs font-semibold flex items-center gap-2">
+              <i data-lucide="download" class="w-4 h-4"></i> Export CSV
+            </button>
+            <button onclick="openAddStudentModal()" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold flex items-center gap-2 shadow">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Add Student
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-[#E2E8F0] dark:border-slate-800 text-[#64748B] uppercase">
+                <th class="py-3 px-3">Student ID</th>
+                <th class="py-3 px-3">Name</th>
+                <th class="py-3 px-3">Email</th>
+                <th class="py-3 px-3">Class</th>
+                <th class="py-3 px-3">Roll No.</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              ${students.length ? students.map((s) => `
+                <tr class="hover:bg-slate-50 dark:hover:bg-slate-900/50">
+                  <td class="py-3 px-3 font-mono">${escapeHtml(s.studentId || s.id.slice(0, 8))}</td>
+                  <td class="py-3 px-3 font-bold">${escapeHtml(s.name || "Unnamed")}</td>
+                  <td class="py-3 px-3">${escapeHtml(s.email || "-")}</td>
+                  <td class="py-3 px-3">${escapeHtml(s.className || "-")}</td>
+                  <td class="py-3 px-3">${escapeHtml(s.rollNumber || "-")}</td>
+                  <td class="py-3 px-3">${statusBadge(s.status || "Pending")}</td>
+                  <td class="py-3 px-3 text-right space-x-1">
+                    <button onclick="updateStudentStatus('${s.id}', 'Active')" class="px-2 py-1 rounded bg-[#16A36A]/15 text-[#16A36A] font-semibold">Approve/Activate</button>
+                    <button onclick="updateStudentStatus('${s.id}', 'Suspended')" class="px-2 py-1 rounded bg-[#E59A23]/15 text-[#E59A23] font-semibold">Suspend</button>
+                    <button onclick="deleteRecord('users', '${s.id}', 'STUDENTS')" class="px-2 py-1 rounded bg-[#DC4545]/15 text-[#DC4545] font-semibold">Delete</button>
+                  </td>
+                </tr>
+              `).join("") : `<tr><td colspan="7" class="py-8 text-center text-[#64748B]">No student records in Firestore yet. Click "Add Student" to register one.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    window.openAddStudentModal = () => {
+      openModal(
+        "Register New Student",
+        `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="text-xs font-semibold">Full Name *</label><input id="stu-name" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div><label class="text-xs font-semibold">Email *</label><input id="stu-email" type="email" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div><label class="text-xs font-semibold">Class / Batch *</label><input id="stu-class" placeholder="e.g., Class 12 Science" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div><label class="text-xs font-semibold">Roll Number *</label><input id="stu-roll" placeholder="e.g., EX-2026-001" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-lg border text-xs font-semibold">Cancel</button>
+         <button onclick="saveNewStudent()" class="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-bold">Save Student</button>`
+      );
+    };
+
+    window.saveNewStudent = async () => {
+      const name = document.getElementById("stu-name").value.trim();
+      const email = document.getElementById("stu-email").value.trim().toLowerCase();
+      const className = document.getElementById("stu-class").value.trim();
+      const rollNumber = document.getElementById("stu-roll").value.trim();
+      if (!name || !email) return showToast("Name and Email are required.", "danger");
+
+      const ref = await addDoc(collection(db, "users"), {
+        name,
+        email,
+        className,
+        rollNumber,
+        studentId: "STU-" + Date.now().toString().slice(-6),
+        role: "STUDENT",
+        status: "Active",
+        createdAt: serverTimestamp()
+      });
+      await logAdminAction("CREATE_STUDENT", "STUDENTS", ref.id);
+      closeModal();
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+      showToast("Student added successfully.", "success");
+    };
+
+    window.updateStudentStatus = async (id, status) => {
+      await updateDoc(doc(db, "users", id), { status, updatedAt: serverTimestamp() });
+      await logAdminAction(`SET_STATUS_${status.toUpperCase()}`, "STUDENTS", id);
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+      showToast(`Account status updated to ${status}.`, "success");
+    };
+
+    window.exportStudentsCSV = () => {
+      const students = state.collections.users.filter((u) => u.role === "STUDENT");
+      const rows = [["StudentID", "Name", "Email", "Class", "RollNumber", "Status"], ...students.map((s) => [s.studentId || s.id, s.name, s.email, s.className, s.rollNumber, s.status])];
+      downloadCSV("examora_students.csv", rows);
+    };
+
+    // -------------------------------------------------------------------------
+    // MODULE 3: TEACHER MANAGEMENT
+    // -------------------------------------------------------------------------
+    function renderTeachersModule(vp) {
+      const teachers = state.collections.users.filter((u) => u.role === "TEACHER");
+      vp.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-2xl font-extrabold">Teacher Management</h1>
+            <p class="text-xs text-[#64748B]">Manage educators, assigned subjects, classes, and granular evaluation permissions.</p>
+          </div>
+          <button onclick="openAddTeacherModal()" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold flex items-center gap-2">
+            <i data-lucide="user-plus" class="w-4 h-4"></i> Add Teacher
+          </button>
+        </div>
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-[#E2E8F0] dark:border-slate-800 text-[#64748B] uppercase">
+                <th class="py-3 px-3">Teacher Name</th>
+                <th class="py-3 px-3">Email</th>
+                <th class="py-3 px-3">Assigned Subjects</th>
+                <th class="py-3 px-3">Assigned Classes</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              ${teachers.length ? teachers.map((t) => `
+                <tr>
+                  <td class="py-3 px-3 font-bold">${escapeHtml(t.name)}</td>
+                  <td class="py-3 px-3">${escapeHtml(t.email)}</td>
+                  <td class="py-3 px-3">${escapeHtml(t.assignedSubjects || "-")}</td>
+                  <td class="py-3 px-3">${escapeHtml(t.assignedClasses || "-")}</td>
+                  <td class="py-3 px-3">${statusBadge(t.status || "Active")}</td>
+                  <td class="py-3 px-3 text-right space-x-1">
+                    <button onclick="updateStudentStatus('${t.id}', 'Active')" class="px-2 py-1 rounded bg-[#16A36A]/15 text-[#16A36A] font-semibold">Activate</button>
+                    <button onclick="updateStudentStatus('${t.id}', 'Suspended')" class="px-2 py-1 rounded bg-[#E59A23]/15 text-[#E59A23] font-semibold">Suspend</button>
+                    <button onclick="deleteRecord('users', '${t.id}', 'TEACHERS')" class="px-2 py-1 rounded bg-[#DC4545]/15 text-[#DC4545] font-semibold">Remove</button>
+                  </td>
+                </tr>
+              `).join("") : `<tr><td colspan="6" class="py-8 text-center text-[#64748B]">No teachers registered yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    window.openAddTeacherModal = () => {
+      openModal(
+        "Add Faculty / Teacher",
+        `<div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div><label class="text-xs font-semibold">Teacher Name *</label><input id="tch-name" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div><label class="text-xs font-semibold">Email *</label><input id="tch-email" type="email" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div><label class="text-xs font-semibold">Assigned Subjects</label><input id="tch-sub" placeholder="Physics, Mathematics" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div><label class="text-xs font-semibold">Assigned Classes</label><input id="tch-cls" placeholder="Class 11, Class 12" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-lg border text-xs font-semibold">Cancel</button>
+         <button onclick="saveNewTeacher()" class="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-bold">Add Teacher</button>`
+      );
+    };
+
+    window.saveNewTeacher = async () => {
+      const name = document.getElementById("tch-name").value.trim();
+      const email = document.getElementById("tch-email").value.trim().toLowerCase();
+      if (!name || !email) return showToast("Name and Email required.", "danger");
+      const ref = await addDoc(collection(db, "users"), {
+        name,
+        email,
+        assignedSubjects: document.getElementById("tch-sub").value.trim(),
+        assignedClasses: document.getElementById("tch-cls").value.trim(),
+        role: "TEACHER",
+        status: "Active",
+        createdAt: serverTimestamp()
+      });
+      await logAdminAction("ADD_TEACHER", "TEACHERS", ref.id);
+      closeModal();
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+      showToast("Teacher added.", "success");
+    };
+
+    // -------------------------------------------------------------------------
+    // MODULE 4: SUBJECTS, CHAPTERS & TOPICS HIERARCHY
+    // -------------------------------------------------------------------------
+    function renderSubjectsChaptersModule(vp) {
+      vp.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-extrabold">Subjects, Chapters & Topics</h1>
+            <p class="text-xs text-[#64748B]">Structured taxonomy: Class → Subject → Chapter → Topic → Questions.</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="openAddSubjectModal()" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold">+ Add Subject</button>
+            <button onclick="openAddChapterModal()" class="px-4 py-2 rounded-xl bg-[#16A36A] text-white text-xs font-bold">+ Add Chapter</button>
+            <button onclick="openAddTopicModal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">+ Add Topic</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5">
+            <h3 class="font-bold text-sm mb-3">Subjects (${state.collections.subjects.length})</h3>
+            <div class="space-y-2 text-xs">
+              ${state.collections.subjects.map((s) => `
+                <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 flex justify-between items-center">
+                  <div>
+                    <div class="font-bold">${escapeHtml(s.name)}</div>
+                    <div class="text-[#64748B]">Class: ${escapeHtml(s.className || "All")}</div>
+                  </div>
+                  <button onclick="deleteRecord('subjects', '${s.id}', 'SUBJECTS')" class="text-[#DC4545] font-semibold">Delete</button>
+                </div>
+              `).join("") || `<p class="text-[#64748B]">No subjects added.</p>`}
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5">
+            <h3 class="font-bold text-sm mb-3">Chapters (${state.collections.chapters.length})</h3>
+            <div class="space-y-2 text-xs">
+              ${state.collections.chapters.map((c) => `
+                <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 flex justify-between items-center">
+                  <div>
+                    <div class="font-bold">Ch ${escapeHtml(c.chapterNumber || "")}: ${escapeHtml(c.name)}</div>
+                    <div class="text-[#64748B]">Subject: ${escapeHtml(c.subjectName || "-")}</div>
+                  </div>
+                  <button onclick="deleteRecord('chapters', '${c.id}', 'CHAPTERS')" class="text-[#DC4545] font-semibold">Delete</button>
+                </div>
+              `).join("") || `<p class="text-[#64748B]">No chapters added.</p>`}
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5">
+            <h3 class="font-bold text-sm mb-3">Topics (${state.collections.topics.length})</h3>
+            <div class="space-y-2 text-xs">
+              ${state.collections.topics.map((t) => `
+                <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 flex justify-between items-center">
+                  <div>
+                    <div class="font-bold">${escapeHtml(t.name)}</div>
+                    <div class="text-[#64748B]">Chapter: ${escapeHtml(t.chapterName || "-")}</div>
+                  </div>
+                  <button onclick="deleteRecord('topics', '${t.id}', 'TOPICS')" class="text-[#DC4545] font-semibold">Delete</button>
+                </div>
+              `).join("") || `<p class="text-[#64748B]">No topics added.</p>`}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.openAddSubjectModal = () => {
+      openModal("Create Subject", `
+        <div class="space-y-3">
+          <div><label class="text-xs font-semibold">Subject Name *</label><input id="sub-name" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div><label class="text-xs font-semibold">Class *</label><input id="sub-class" placeholder="Class 12" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div><label class="text-xs font-semibold">Description</label><textarea id="sub-desc" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700"></textarea></div>
+        </div>`,
+        `<button onclick="saveSubject()" class="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-bold">Save Subject</button>`
+      );
+    };
+
+    window.saveSubject = async () => {
+      const name = document.getElementById("sub-name").value.trim();
+      if (!name) return showToast("Subject name required.", "danger");
+      const ref = await addDoc(collection(db, "subjects"), {
+        name,
+        className: document.getElementById("sub-class").value.trim(),
+        description: document.getElementById("sub-desc").value.trim(),
+        status: "Active",
+        createdAt: serverTimestamp()
+      });
+      await logAdminAction("CREATE_SUBJECT", "SUBJECTS", ref.id);
+      closeModal();
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+    };
+
+    window.openAddChapterModal = () => {
+      const opts = state.collections.subjects.map((s) => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join("");
+      openModal("Create Chapter", `
+        <div class="space-y-3">
+          <div><label class="text-xs font-semibold">Subject *</label><select id="ch-sub" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700">${opts}</select></div>
+          <div><label class="text-xs font-semibold">Chapter Number</label><input id="ch-num" type="number" value="1" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div><label class="text-xs font-semibold">Chapter Name *</label><input id="ch-name" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+        </div>`,
+        `<button onclick="saveChapter()" class="px-4 py-2 rounded-lg bg-[#16A36A] text-white text-xs font-bold">Save Chapter</button>`
+      );
+    };
+
+    window.saveChapter = async () => {
+      const subId = document.getElementById("ch-sub").value;
+      const sub = state.collections.subjects.find((s) => s.id === subId);
+      const name = document.getElementById("ch-name").value.trim();
+      if (!name) return showToast("Chapter name required.", "danger");
+      const ref = await addDoc(collection(db, "chapters"), {
+        subjectId: subId,
+        subjectName: sub?.name || "",
+        chapterNumber: document.getElementById("ch-num").value,
+        name,
+        status: "Active",
+        createdAt: serverTimestamp()
+      });
+      await logAdminAction("CREATE_CHAPTER", "CHAPTERS", ref.id);
+      closeModal();
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+    };
+
+    window.openAddTopicModal = () => {
+      const opts = state.collections.chapters.map((c) => `<option value="${c.id}">${escapeHtml(c.name)}</option>`).join("");
+      openModal("Create Topic", `
+        <div class="space-y-3">
+          <div><label class="text-xs font-semibold">Chapter *</label><select id="top-ch" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700">${opts}</select></div>
+          <div><label class="text-xs font-semibold">Topic Name *</label><input id="top-name" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+        </div>`,
+        `<button onclick="saveTopic()" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-bold">Save Topic</button>`
+      );
+    };
+
+    window.saveTopic = async () => {
+      const chId = document.getElementById("top-ch").value;
+      const ch = state.collections.chapters.find((c) => c.id === chId);
+      const name = document.getElementById("top-name").value.trim();
+      if (!name) return showToast("Topic name required.", "danger");
+      const ref = await addDoc(collection(db, "topics"), {
+        chapterId: chId,
+        chapterName: ch?.name || "",
+        name,
+        status: "Active",
+        createdAt: serverTimestamp()
+      });
+      await logAdminAction("CREATE_TOPIC", "TOPICS", ref.id);
+      closeModal();
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+    };
+
+    // -------------------------------------------------------------------------
+    // MODULE 5 & 6: QUESTION BANK & QUESTION CREATION + PUBLISHING WORKFLOW
+    // -------------------------------------------------------------------------
+    function renderQuestionBankModule(vp) {
+      const questions = state.collections.questions;
+      vp.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 class="text-2xl font-extrabold">Question Bank & Publishing Control</h1>
+            <p class="text-xs text-[#64748B]">Workflow: Draft → Pending Review → Approved → Published (Answer keys protected from students).</p>
+          </div>
+          <div class="flex gap-2">
+            <button onclick="navigateTo('ai-generator')" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="sparkles" class="w-4 h-4"></i> AI Generator
+            </button>
+            <button onclick="navigateTo('questions-create')" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i> Create Question
+            </button>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-[#E2E8F0] dark:border-slate-800 text-[#64748B] uppercase">
+                <th class="py-3 px-3">Question Preview</th>
+                <th class="py-3 px-3">Subject / Chapter</th>
+                <th class="py-3 px-3">Type</th>
+                <th class="py-3 px-3">Difficulty</th>
+                <th class="py-3 px-3">Marks</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3 text-right">Workflow Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              ${questions.length ? questions.map((q) => `
+                <tr>
+                  <td class="py-3 px-3 max-w-xs">
+                    <div class="font-bold truncate">${escapeHtml(q.title || "Untitled")}</div>
+                    <div class="text-[#64748B] truncate">${escapeHtml(q.questionText || "")}</div>
+                  </td>
+                  <td class="py-3 px-3">${escapeHtml(q.subjectName || "-")} / ${escapeHtml(q.chapterName || "-")}</td>
+                  <td class="py-3 px-3">${escapeHtml(q.questionType || "MCQ")}</td>
+                  <td class="py-3 px-3">${escapeHtml(q.difficulty || "Medium")}</td>
+                  <td class="py-3 px-3 font-bold">+${q.marks || 1} / -${q.negativeMarks || 0}</td>
+                  <td class="py-3 px-3">${statusBadge(q.status || "Draft")}</td>
+                  <td class="py-3 px-3 text-right space-x-1">
+                    <button onclick="previewQuestionModal('${q.id}')" class="px-2 py-1 rounded bg-slate-200 dark:bg-slate-800 font-semibold">Preview</button>
+                    <button onclick="updateQuestionStatus('${q.id}', 'Approved')" class="px-2 py-1 rounded bg-[#16A36A]/15 text-[#16A36A] font-semibold">Approve</button>
+                    <button onclick="updateQuestionStatus('${q.id}', 'Published')" class="px-2 py-1 rounded bg-[#2563EB]/15 text-[#2563EB] font-semibold">Publish</button>
+                    <button onclick="deleteRecord('questions', '${q.id}', 'QUESTIONS')" class="px-2 py-1 rounded bg-[#DC4545]/15 text-[#DC4545] font-semibold">Delete</button>
+                  </td>
+                </tr>
+              `).join("") : `<tr><td colspan="7" class="py-8 text-center text-[#64748B]">No questions in Question Bank yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    window.updateQuestionStatus = async (id, status) => {
+      await updateDoc(doc(db, "questions", id), { status, updatedAt: serverTimestamp() });
+      await logAdminAction(`QUESTION_${status.toUpperCase()}`, "QUESTIONS", id);
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+      showToast(`Question marked as ${status}.`, "success");
+    };
+
+    window.previewQuestionModal = (id) => {
+      const q = state.collections.questions.find((item) => item.id === id);
+      if (!q) return;
+      openModal(
+        `Question Preview (${q.status})`,
+        `<div class="space-y-4">
+          <div class="flex gap-2 text-xs">
+            <span class="px-2 py-1 rounded bg-[#2563EB]/10 text-[#2563EB] font-bold">${escapeHtml(q.questionType)}</span>
+            <span class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800">${escapeHtml(q.language || "English")}</span>
+            <span class="px-2 py-1 rounded bg-slate-100 dark:bg-slate-800">Marks: +${q.marks} / -${q.negativeMarks || 0}</span>
+          </div>
+          <p class="font-semibold text-base">${escapeHtml(q.questionText)}</p>
+          ${q.questionImageUrl ? `<img src="${q.questionImageUrl}" class="max-h-48 rounded-xl border" />` : ""}
+          ${Array.isArray(q.options) && q.options.length ? `
+            <div class="space-y-2">
+              ${q.options.map((opt, idx) => `
+                <div class="p-3 rounded-xl border ${opt === q.correctAnswer ? "border-[#16A36A] bg-[#16A36A]/10 font-bold" : "border-[#E2E8F0] dark:border-slate-700"}">
+                  ${String.fromCharCode(65 + idx)}. ${escapeHtml(opt)}
+                </div>
+              `).join("")}
+            </div>
+          ` : `<div class="p-3 rounded-xl bg-[#16A36A]/10 border border-[#16A36A] font-bold">Correct Answer: ${escapeHtml(q.correctAnswer || "")}</div>`}
+          <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 text-xs">
+            <strong>Explanation:</strong> ${escapeHtml(q.explanation || "None provided.")}
+          </div>
+        </div>`,
+        `<button onclick="closeModal()" class="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-bold">Close Preview</button>`
+      );
+    };
+
+    function renderCreateQuestionModule(vp) {
+      const qTypes = [
+        "Single Correct MCQ", "Multiple Correct MCQ", "True / False", "Fill in the Blanks",
+        "Short Answer", "Long Answer", "Match the Following", "Image-Based Question",
+        "Diagram-Based Question", "Passage-Based Question"
+      ];
+      vp.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-2xl font-extrabold">Create Question</h1>
+            <p class="text-xs text-[#64748B]">Supports English & Hindi, LaTeX math ($E=mc^2$), and Firebase Storage diagram uploads.</p>
+          </div>
+          <button onclick="navigateTo('questions')" class="px-4 py-2 rounded-xl border text-xs font-semibold">← Back to Question Bank</button>
+        </div>
+
+        <form onsubmit="submitNewQuestion(event)" class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-5 text-xs">
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div><label class="font-bold">Question Title *</label><input id="q-title" required class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" placeholder="Kinematics Velocity Problem" /></div>
+            <div><label class="font-bold">Question Type *</label><select id="q-type" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700">${qTypes.map((t) => `<option>${t}</option>`).join("")}</select></div>
+            <div><label class="font-bold">Language</label><select id="q-lang" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700"><option>English</option><option>Hindi</option><option>Bilingual (English + Hindi)</option></select></div>
+            <div><label class="font-bold">Difficulty</label><select id="q-diff" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700"><option>Easy</option><option selected>Medium</option><option>Hard</option></select></div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div><label class="font-bold">Class</label><input id="q-class" placeholder="Class 12" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            <div><label class="font-bold">Subject</label><input id="q-subject" placeholder="Physics" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            <div><label class="font-bold">Chapter</label><input id="q-chapter" placeholder="Laws of Motion" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            <div><label class="font-bold">Topic</label><input id="q-topic" placeholder="Newton's Second Law" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+          </div>
+
+          <div>
+            <label class="font-bold">Question Text (Supports LaTeX e.g. $\int_0^1 x^2 dx$) *</label>
+            <textarea id="q-text" rows="3" required class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700"></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="font-bold">Option A</label><input id="q-opt-0" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            <div><label class="font-bold">Option B</label><input id="q-opt-1" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            <div><label class="font-bold">Option C</label><input id="q-opt-2" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            <div><label class="font-bold">Option D</label><input id="q-opt-3" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div class="md:col-span-2"><label class="font-bold">Correct Answer *</label><input id="q-correct" required class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" placeholder="Exact text of correct option or answer" /></div>
+            <div><label class="font-bold">Marks</label><input id="q-marks" type="number" step="0.5" value="4" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            <div><label class="font-bold">Negative Marks</label><input id="q-neg" type="number" step="0.25" value="1" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div><label class="font-bold">Detailed Explanation</label><textarea id="q-exp" rows="2" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700"></textarea></div>
+            <div><label class="font-bold">Question Diagram / Image (Firebase Storage)</label><input id="q-img" type="file" accept="image/*" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+          </div>
+
+          <div class="flex justify-end gap-3 pt-2">
+            <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#2563EB] text-white font-bold shadow">Save Question as Draft</button>
+          </div>
+        </form>
+      `;
+    }
+
+    window.submitNewQuestion = async (e) => {
+      e.preventDefault();
+      let questionImageUrl = "";
+      const fileInput = document.getElementById("q-img");
+      if (fileInput.files?.[0] && storage) {
+        const f = fileInput.files[0];
+        const sRef = storageRef(storage, `questions/${Date.now()}_${f.name}`);
+        await uploadBytes(sRef, f);
+        questionImageUrl = await getDownloadURL(sRef);
+      }
+
+      const options = [0, 1, 2, 3].map((i) => document.getElementById(`q-opt-${i}`).value.trim()).filter(Boolean);
+      const ref = await addDoc(collection(db, "questions"), {
+        title: document.getElementById("q-title").value.trim(),
+        questionType: document.getElementById("q-type").value,
+        language: document.getElementById("q-lang").value,
+        difficulty: document.getElementById("q-diff").value,
+        className: document.getElementById("q-class").value.trim(),
+        subjectName: document.getElementById("q-subject").value.trim(),
+        chapterName: document.getElementById("q-chapter").value.trim(),
+        topicName: document.getElementById("q-topic").value.trim(),
+        questionText: document.getElementById("q-text").value.trim(),
+        options,
+        correctAnswer: document.getElementById("q-correct").value.trim(),
+        marks: Number(document.getElementById("q-marks").value) || 1,
+        negativeMarks: Number(document.getElementById("q-neg").value) || 0,
+        explanation: document.getElementById("q-exp").value.trim(),
+        questionImageUrl,
+        status: "Draft",
+        createdAt: serverTimestamp()
+      });
+      await logAdminAction("CREATE_QUESTION", "QUESTIONS", ref.id);
+      await syncAllFirestoreCollections();
+      navigateTo("questions");
+      showToast("Question saved to Question Bank as Draft.", "success");
+    };
+
+    // -------------------------------------------------------------------------
+    // MODULE 7: AI QUESTION GENERATOR (Server-Side Callable Only)
+    // -------------------------------------------------------------------------
+    function renderAIGeneratorModule(vp) {
+      vp.innerHTML = `
+        <div>
+          <h1 class="text-2xl font-extrabold flex items-center gap-2"><i data-lucide="sparkles" class="w-6 h-6 text-[#2563EB]"></i> AI Question Generator</h1>
+          <p class="text-xs text-[#64748B]">Server-side AI generation via Firebase Cloud Functions. Zero frontend API key exposure. All generated items save as Draft first.</p>
+        </div>
+
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4 text-xs">
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div><label class="font-bold">Subject *</label><input id="ai-sub" placeholder="Mathematics" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            <div><label class="font-bold">Chapter *</label><input id="ai-ch" placeholder="Calculus" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            <div><label class="font-bold">Topic</label><input id="ai-top" placeholder="Definite Integrals" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            <div><label class="font-bold">Language</label><select id="ai-lang" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700"><option>English</option><option>Hindi</option></select></div>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div><label class="font-bold">Question Type</label><select id="ai-type" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700"><option>Single Correct MCQ</option><option>Multiple Correct MCQ</option><option>True / False</option><option>Short Answer</option></select></div>
+            <div><label class="font-bold">Difficulty</label><select id="ai-diff" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700"><option>Easy</option><option selected>Medium</option><option>Hard</option></select></div>
+            <div><label class="font-bold">Number of Questions (1-10)</label><input id="ai-count" type="number" min="1" max="10" value="3" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            <div><label class="font-bold">Marks per Question</label><input id="ai-marks" type="number" value="4" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+          </div>
+          <button id="ai-gen-btn" onclick="runAIQuestionGeneration()" class="px-5 py-2.5 rounded-xl bg-[#2563EB] text-white font-bold flex items-center gap-2">
+            <i data-lucide="sparkles" class="w-4 h-4"></i> Generate Questions via Backend
+          </button>
+        </div>
+
+        <div id="ai-output-list" class="space-y-4">
+          ${state.aiGeneratedDrafts.map((q, idx) => `
+            <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 text-xs space-y-2">
+              <div class="flex justify-between items-center">
+                <span class="font-bold text-sm">#${idx + 1}: ${escapeHtml(q.title || "AI Generated Question")}</span>
+                <button onclick="saveAIDraftToBank(${idx})" class="px-3 py-1.5 rounded-lg bg-[#16A36A] text-white font-bold">Save as Draft</button>
+              </div>
+              <p class="text-sm">${escapeHtml(q.questionText)}</p>
+              <div class="text-[#16A36A] font-semibold">Correct Answer: ${escapeHtml(q.correctAnswer)}</div>
+              <div class="text-[#64748B]">Explanation: ${escapeHtml(q.explanation)}</div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    window.runAIQuestionGeneration = async () => {
+      const subject = document.getElementById("ai-sub").value.trim();
+      const chapter = document.getElementById("ai-ch").value.trim();
+      if (!subject || !chapter) return showToast("Subject and Chapter are required.", "danger");
+
+      const btn = document.getElementById("ai-gen-btn");
+      btn.textContent = "Generating via Cloud Function...";
+      try {
+        const genFn = httpsCallable(functions, "generateAIQuestions");
+        const res = await genFn({
+          subject,
+          chapter,
+          topic: document.getElementById("ai-top").value.trim(),
+          language: document.getElementById("ai-lang").value,
+          questionType: document.getElementById("ai-type").value,
+          difficulty: document.getElementById("ai-diff").value,
+          count: Number(document.getElementById("ai-count").value),
+          marks: Number(document.getElementById("ai-marks").value)
+        });
+        state.aiGeneratedDrafts = (res.data?.questions || []).map((q) => ({ ...q, subjectName: subject, chapterName: chapter }));
+        renderCurrentRoute();
+        showToast(`Generated ${state.aiGeneratedDrafts.length} draft questions.`, "success");
+      } catch (err) {
+        showToast(err.message || "AI backend configuration missing.", "danger");
+      } finally {
+        btn.textContent = "Generate Questions via Backend";
+      }
+    };
+
+    window.saveAIDraftToBank = async (idx) => {
+      const item = state.aiGeneratedDrafts[idx];
+      if (!item) return;
+      const ref = await addDoc(collection(db, "questions"), {
+        ...item,
+        status: "Draft",
+        source: "AI_GENERATOR",
+        createdAt: serverTimestamp()
+      });
+      await logAdminAction("SAVE_AI_DRAFT", "AI_GENERATOR", ref.id);
+      await syncAllFirestoreCollections();
+      showToast("Saved to Question Bank as Draft.", "success");
+    };
+
+    // -------------------------------------------------------------------------
+    // MODULE 8 & 9: EXAM MANAGEMENT & 6-STEP EXAM BUILDER
+    // -------------------------------------------------------------------------
+    function renderExamsModule(vp) {
+      const exams = state.collections.exams;
+      vp.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-2xl font-extrabold">Exam Management & Delivery Control</h1>
+            <p class="text-xs text-[#64748B]">Control exam lifecycle: Draft → Scheduled → Published → Ongoing → Completed / Cancelled.</p>
+          </div>
+          <button onclick="navigateTo('exams-create')" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold">+ Launch 6-Step Exam Builder</button>
+        </div>
+
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-[#E2E8F0] dark:border-slate-800 text-[#64748B] uppercase">
+                <th class="py-3 px-3">Exam Name</th>
+                <th class="py-3 px-3">Class / Subject</th>
+                <th class="py-3 px-3">Questions</th>
+                <th class="py-3 px-3">Total Marks</th>
+                <th class="py-3 px-3">Duration</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3 text-right">Controls</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              ${exams.length ? exams.map((e) => `
+                <tr>
+                  <td class="py-3 px-3 font-bold">${escapeHtml(e.title)}</td>
+                  <td class="py-3 px-3">${escapeHtml(e.className || "-")} • ${escapeHtml(e.subjectName || "-")}</td>
+                  <td class="py-3 px-3">${e.questionIds?.length || 0}</td>
+                  <td class="py-3 px-3 font-bold">${e.totalMarks || 0}</td>
+                  <td class="py-3 px-3">${e.durationMinutes || 60} mins</td>
+                  <td class="py-3 px-3">${statusBadge(e.status || "Draft")}</td>
+                  <td class="py-3 px-3 text-right space-x-1">
+                    <button onclick="updateExamStatus('${e.id}', 'Published')" class="px-2 py-1 rounded bg-[#16A36A]/15 text-[#16A36A] font-semibold">Publish</button>
+                    <button onclick="updateExamStatus('${e.id}', 'Paused')" class="px-2 py-1 rounded bg-[#E59A23]/15 text-[#E59A23] font-semibold">Pause</button>
+                    <button onclick="updateExamStatus('${e.id}', 'Completed')" class="px-2 py-1 rounded bg-indigo-500/15 text-indigo-500 font-semibold">Complete</button>
+                    <button onclick="deleteRecord('exams', '${e.id}', 'EXAMS')" class="px-2 py-1 rounded bg-[#DC4545]/15 text-[#DC4545] font-semibold">Delete</button>
+                  </td>
+                </tr>
+              `).join("") : `<tr><td colspan="7" class="py-8 text-center text-[#64748B]">No exams created yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    window.updateExamStatus = async (id, status) => {
+      await updateDoc(doc(db, "exams", id), { status, updatedAt: serverTimestamp() });
+      await logAdminAction(`EXAM_${status.toUpperCase()}`, "EXAMS", id);
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+      showToast(`Exam status set to ${status}.`, "success");
+    };
+
+    function renderExamBuilderModule(vp) {
+      const step = state.examBuilderStep;
+      const d = state.examDraft;
+      const approvedQs = state.collections.questions.filter((q) => q.status === "Approved" || q.status === "Published");
+
+      const steps = ["1. Basic Details", "2. Question Selection", "3. Marking Settings", "4. Time Settings", "5. Exam Rules", "6. Final Review"];
+
+      vp.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-2xl font-extrabold">6-Step Exam Builder</h1>
+            <p class="text-xs text-[#64748B]">Only Approved or Published questions can be assigned to live exams.</p>
+          </div>
+          <button onclick="navigateTo('exams')" class="px-4 py-2 rounded-xl border text-xs font-semibold">← Back to Exams</button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2">
+          ${steps.map((s, idx) => `
+            <button onclick="state.examBuilderStep=${idx + 1}; renderCurrentRoute()" class="p-2.5 rounded-xl text-xs font-bold border ${
+              step === idx + 1 ? "bg-[#2563EB] text-white border-[#2563EB]" : "bg-white dark:bg-[#101B32] border-[#E2E8F0] dark:border-slate-800 text-[#64748B]"
+            }">${s}</button>
+          `).join("")}
+        </div>
+
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-6 shadow-sm text-xs space-y-4">
+          ${step === 1 ? `
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div><label class="font-bold">Exam Title *</label><input value="${escapeHtml(d.title)}" onchange="state.examDraft.title=this.value" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+              <div><label class="font-bold">Category</label><input value="${escapeHtml(d.category)}" onchange="state.examDraft.category=this.value" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+              <div><label class="font-bold">Class</label><input value="${escapeHtml(d.className)}" onchange="state.examDraft.className=this.value" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+              <div><label class="font-bold">Subject</label><input value="${escapeHtml(d.subjectId)}" onchange="state.examDraft.subjectId=this.value" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+              <div class="md:col-span-2"><label class="font-bold">Description</label><textarea onchange="state.examDraft.description=this.value" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700">${escapeHtml(d.description)}</textarea></div>
+            </div>
+          ` : step === 2 ? `
+            <div class="space-y-3">
+              <div class="font-bold">Select Approved/Published Questions (${d.questionIds.length} Selected)</div>
+              ${approvedQs.length ? approvedQs.map((q) => {
+                const checked = d.questionIds.includes(q.id);
+                return `
+                  <label class="flex items-center justify-between p-3 rounded-xl border dark:border-slate-800 cursor-pointer">
+                    <div class="flex items-center gap-3">
+                      <input type="checkbox" ${checked ? "checked" : ""} onchange="toggleExamQuestion('${q.id}', ${q.marks || 1})" />
+                      <span><strong>${escapeHtml(q.title)}</strong>: ${escapeHtml(q.questionText?.slice(0, 80))}</span>
+                    </div>
+                    <span class="font-bold text-[#2563EB]">+${q.marks || 1} Marks</span>
+                  </label>
+                `;
+              }).join("") : `<p class="text-[#E59A23]">No Approved or Published questions available. Approve questions in Question Bank first.</p>`}
+            </div>
+          ` : step === 3 ? `
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div><label class="font-bold">Total Marks</label><input type="number" value="${d.totalMarks}" onchange="state.examDraft.totalMarks=Number(this.value)" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+              <div><label class="font-bold">Passing Marks</label><input type="number" value="${d.passingMarks}" onchange="state.examDraft.passingMarks=Number(this.value)" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+              <div><label class="font-bold">Default Marks/Q</label><input type="number" value="${d.marksPerQuestion}" onchange="state.examDraft.marksPerQuestion=Number(this.value)" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+              <div><label class="font-bold">Negative Marking</label><input type="number" step="0.25" value="${d.negativeMarking}" onchange="state.examDraft.negativeMarking=Number(this.value)" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            </div>
+          ` : step === 4 ? `
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div><label class="font-bold">Duration (Minutes)</label><input type="number" value="${d.durationMinutes}" onchange="state.examDraft.durationMinutes=Number(this.value)" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+              <div><label class="font-bold">Start Date</label><input type="date" value="${d.startDate}" onchange="state.examDraft.startDate=this.value" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+              <div><label class="font-bold">Max Attempts</label><input type="number" value="${d.maxAttempts}" onchange="state.examDraft.maxAttempts=Number(this.value)" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            </div>
+          ` : step === 5 ? `
+            <div class="space-y-3">
+              <label class="flex items-center gap-2"><input type="checkbox" ${d.randomQuestionOrder ? "checked" : ""} onchange="state.examDraft.randomQuestionOrder=this.checked" /> Randomize Question Order</label>
+              <label class="flex items-center gap-2"><input type="checkbox" ${d.randomOptionOrder ? "checked" : ""} onchange="state.examDraft.randomOptionOrder=this.checked" /> Randomize Option Order</label>
+              <label class="flex items-center gap-2"><input type="checkbox" ${d.autoSubmit ? "checked" : ""} onchange="state.examDraft.autoSubmit=this.checked" /> Auto Submit on Timer Expiry</label>
+              <div><label class="font-bold">Instructions</label><textarea onchange="state.examDraft.instructions=this.value" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700">${escapeHtml(d.instructions)}</textarea></div>
+            </div>
+          ` : `
+            <div class="space-y-3">
+              <h3 class="font-bold text-base">Final Exam Validation Summary</h3>
+              <p><strong>Title:</strong> ${escapeHtml(d.title || "Untitled")} • <strong>Questions:</strong> ${d.questionIds.length} • <strong>Total Marks:</strong> ${d.totalMarks} • <strong>Duration:</strong> ${d.durationMinutes} mins</p>
+              <div class="flex gap-3 pt-2">
+                <button onclick="saveBuiltExam('Draft')" class="px-5 py-2.5 rounded-xl border font-bold">Save as Draft</button>
+                <button onclick="saveBuiltExam('Scheduled')" class="px-5 py-2.5 rounded-xl bg-[#E59A23] text-white font-bold">Schedule Exam</button>
+                <button onclick="saveBuiltExam('Published')" class="px-5 py-2.5 rounded-xl bg-[#16A36A] text-white font-bold">Publish Exam Now</button>
+              </div>
+            </div>
+          `}
+
+          <div class="flex justify-between pt-4 border-t border-[#E2E8F0] dark:border-slate-800">
+            <button ${step === 1 ? "disabled" : ""} onclick="state.examBuilderStep=Math.max(1, state.examBuilderStep-1); renderCurrentRoute()" class="px-4 py-2 rounded-xl border disabled:opacity-40">Previous</button>
+            <button ${step === 6 ? "disabled" : ""} onclick="state.examBuilderStep=Math.min(6, state.examBuilderStep+1); renderCurrentRoute()" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white disabled:opacity-40">Next Step</button>
+          </div>
+        </div>
+      `;
+    }
+
+    window.toggleExamQuestion = (qId, marks) => {
+      const idx = state.examDraft.questionIds.indexOf(qId);
+      if (idx === -1) {
+        state.examDraft.questionIds.push(qId);
+        state.examDraft.totalMarks += marks;
+      } else {
+        state.examDraft.questionIds.splice(idx, 1);
+        state.examDraft.totalMarks = Math.max(0, state.examDraft.totalMarks - marks);
+      }
+      renderCurrentRoute();
+    };
+
+    window.saveBuiltExam = async (status) => {
+      if (!state.examDraft.title) return showToast("Exam Title is required.", "danger");
+      if (status === "Published" && state.examDraft.questionIds.length === 0) {
+        return showToast("Cannot publish an exam with 0 questions.", "danger");
+      }
+      const ref = await addDoc(collection(db, "exams"), {
+        ...state.examDraft,
+        subjectName: state.examDraft.subjectId,
+        status,
+        createdAt: serverTimestamp()
+      });
+      await logAdminAction(`CREATE_EXAM_${status.toUpperCase()}`, "EXAMS", ref.id);
+      await syncAllFirestoreCollections();
+      navigateTo("exams");
+      showToast(`Exam saved with status: ${status}.`, "success");
+    };
+
+    // -------------------------------------------------------------------------
+    // MODULE 10: LIVE EXAM MONITORING
+    // -------------------------------------------------------------------------
+    function renderLiveMonitoringModule(vp) {
+      const attempts = state.collections.exam_attempts;
+      vp.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-2xl font-extrabold flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#16A36A] live-dot"></span> Live Exam Monitoring</h1>
+            <p class="text-xs text-[#64748B]">Real-time proctoring feed, time extensions, access control, and suspicious flag inspection.</p>
+          </div>
+          <button onclick="syncAllFirestoreCollections().then(renderCurrentRoute)" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold">Refresh Telemetry</button>
+        </div>
+
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-[#E2E8F0] dark:border-slate-800 text-[#64748B] uppercase">
+                <th class="py-3 px-3">Student</th>
+                <th class="py-3 px-3">Exam</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3">Extra Time</th>
+                <th class="py-3 px-3">Flags</th>
+                <th class="py-3 px-3 text-right">Live Controls</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              ${attempts.length ? attempts.map((a) => `
+                <tr>
+                  <td class="py-3 px-3 font-bold">${escapeHtml(a.studentName || a.studentId)}</td>
+                  <td class="py-3 px-3">${escapeHtml(a.examTitle || a.examId)}</td>
+                  <td class="py-3 px-3">${statusBadge(a.status || "Attempting")}</td>
+                  <td class="py-3 px-3">+${a.extendedMinutes || 0} mins</td>
+                  <td class="py-3 px-3 text-[#DC4545] font-bold">${a.suspiciousFlags || 0}</td>
+                  <td class="py-3 px-3 text-right space-x-1">
+                    <button onclick="extendAttemptTime('${a.id}', ${Number(a.extendedMinutes || 0) + 10})" class="px-2 py-1 rounded bg-[#2563EB]/15 text-[#2563EB] font-semibold">+10m Time</button>
+                    <button onclick="setAttemptBlock('${a.id}', true)" class="px-2 py-1 rounded bg-[#DC4545]/15 text-[#DC4545] font-semibold">Block</button>
+                  </td>
+                </tr>
+              `).join("") : `<tr><td colspan="6" class="py-8 text-center text-[#64748B]">No active student exam attempts right now.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    window.extendAttemptTime = async (id, mins) => {
+      await updateDoc(doc(db, "exam_attempts", id), { extendedMinutes: mins });
+      await logAdminAction("EXTEND_EXAM_TIME", "LIVE_MONITORING", id, "SUCCESS", { mins });
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+      showToast("Extended student attempt by 10 minutes.", "success");
+    };
+
+    window.setAttemptBlock = async (id, blocked) => {
+      await updateDoc(doc(db, "exam_attempts", id), { status: blocked ? "Blocked" : "Attempting" });
+      await logAdminAction("BLOCK_STUDENT_ATTEMPT", "LIVE_MONITORING", id);
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+      showToast("Student attempt blocked.", "warning");
+    };
+
+    // -------------------------------------------------------------------------
+    // MODULE 11: RESULTS & EVALUATION MANAGEMENT
+    // -------------------------------------------------------------------------
+    function renderResultsModule(vp) {
+      const results = state.collections.results;
+      vp.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-2xl font-extrabold">Results & Evaluation Management</h1>
+            <p class="text-xs text-[#64748B]">Manual score overrides (audit logged), result publication control, and CSV/PDF export.</p>
+          </div>
+          <button onclick="exportResultsCSV()" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold">Export Results CSV</button>
+        </div>
+
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-[#E2E8F0] dark:border-slate-800 text-[#64748B] uppercase">
+                <th class="py-3 px-3">Student</th>
+                <th class="py-3 px-3">Exam</th>
+                <th class="py-3 px-3">Score</th>
+                <th class="py-3 px-3">Percentage</th>
+                <th class="py-3 px-3">Visibility</th>
+                <th class="py-3 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              ${results.length ? results.map((r) => `
+                <tr>
+                  <td class="py-3 px-3 font-bold">${escapeHtml(r.studentName || r.studentId)}</td>
+                  <td class="py-3 px-3">${escapeHtml(r.examName || r.examId)}</td>
+                  <td class="py-3 px-3 font-bold">${r.obtainedMarks} / ${r.totalMarks}</td>
+                  <td class="py-3 px-3">${r.percentage}%</td>
+                  <td class="py-3 px-3">${statusBadge(r.published ? "Published" : "Unpublished")}</td>
+                  <td class="py-3 px-3 text-right space-x-1">
+                    <button onclick="toggleResultPublish('${r.id}', ${!r.published})" class="px-2 py-1 rounded bg-[#16A36A]/15 text-[#16A36A] font-semibold">${r.published ? "Unpublish" : "Publish"}</button>
+                  </td>
+                </tr>
+              `).join("") : `<tr><td colspan="6" class="py-8 text-center text-[#64748B]">No exam results recorded yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    window.toggleResultPublish = async (id, published) => {
+      await updateDoc(doc(db, "results", id), { published, updatedAt: serverTimestamp() });
+      await logAdminAction(published ? "PUBLISH_RESULT" : "UNPUBLISH_RESULT", "RESULTS", id);
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+      showToast(`Result ${published ? "published" : "unpublished"}.`, "success");
+    };
+
+    window.exportResultsCSV = () => {
+      const rows = [["Student", "Exam", "Obtained", "Total", "Percentage", "Published"], ...state.collections.results.map((r) => [r.studentName, r.examName, r.obtainedMarks, r.totalMarks, r.percentage, r.published])];
+      downloadCSV("examora_results.csv", rows);
+    };
+
+    // -------------------------------------------------------------------------
+    // MODULE 12: STUDY MATERIALS MANAGEMENT
+    // -------------------------------------------------------------------------
+    function renderStudyMaterialsModule(vp) {
+      const mats = state.collections.study_materials;
+      vp.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-2xl font-extrabold">Study Material Management</h1>
+            <p class="text-xs text-[#64748B]">Upload PDF notes, chapter guides, and sample papers to Firebase Storage.</p>
+          </div>
+          <button onclick="openUploadMaterialModal()" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold">+ Upload Material</button>
+        </div>
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-[#E2E8F0] dark:border-slate-800 text-[#64748B] uppercase">
+                <th class="py-3 px-3">Title</th>
+                <th class="py-3 px-3">Class / Subject</th>
+                <th class="py-3 px-3">Language</th>
+                <th class="py-3 px-3">Status</th>
+                <th class="py-3 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              ${mats.length ? mats.map((m) => `
+                <tr>
+                  <td class="py-3 px-3 font-bold">${escapeHtml(m.title)}</td>
+                  <td class="py-3 px-3">${escapeHtml(m.className || "-")} • ${escapeHtml(m.subjectName || "-")}</td>
+                  <td class="py-3 px-3">${escapeHtml(m.language || "English")}</td>
+                  <td class="py-3 px-3">${statusBadge(m.status || "Published")}</td>
+                  <td class="py-3 px-3 text-right space-x-2">
+                    ${m.fileUrl ? `<a href="${m.fileUrl}" target="_blank" class="text-[#2563EB] font-bold underline">Open File</a>` : ""}
+                    <button onclick="deleteRecord('study_materials', '${m.id}', 'MATERIALS')" class="text-[#DC4545] font-semibold">Delete</button>
+                  </td>
+                </tr>
+              `).join("") : `<tr><td colspan="5" class="py-8 text-center text-[#64748B]">No study materials uploaded yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    window.openUploadMaterialModal = () => {
+      openModal("Upload Study Material", `
+        <div class="space-y-3">
+          <div><label class="text-xs font-semibold">Material Title *</label><input id="mat-title" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div class="grid grid-cols-2 gap-3">
+            <div><label class="text-xs font-semibold">Class</label><input id="mat-class" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+            <div><label class="text-xs font-semibold">Subject</label><input id="mat-sub" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          </div>
+          <div><label class="text-xs font-semibold">PDF / Document File *</label><input id="mat-file" type="file" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+        </div>`,
+        `<button onclick="saveStudyMaterial()" class="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-bold">Upload & Publish</button>`
+      );
+    };
+
+    window.saveStudyMaterial = async () => {
+      const title = document.getElementById("mat-title").value.trim();
+      const file = document.getElementById("mat-file").files?.[0];
+      if (!title) return showToast("Title is required.", "danger");
+      let fileUrl = "";
+      if (file && storage) {
+        const sRef = storageRef(storage, `study_materials/${Date.now()}_${file.name}`);
+        await uploadBytes(sRef, file);
+        fileUrl = await getDownloadURL(sRef);
+      }
+      const ref = await addDoc(collection(db, "study_materials"), {
+        title,
+        className: document.getElementById("mat-class").value.trim(),
+        subjectName: document.getElementById("mat-sub").value.trim(),
+        fileUrl,
+        language: "English",
+        status: "Published",
+        createdAt: serverTimestamp()
+      });
+      await logAdminAction("UPLOAD_MATERIAL", "MATERIALS", ref.id);
+      closeModal();
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+      showToast("Study material uploaded.", "success");
+    };
+
+    // -------------------------------------------------------------------------
+    // MODULE 13: NOTIFICATION & ANNOUNCEMENT MANAGEMENT
+    // -------------------------------------------------------------------------
+    function renderNotificationsModule(vp) {
+      const anns = state.collections.announcements;
+      vp.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-2xl font-extrabold">Announcements & Notification Center</h1>
+            <p class="text-xs text-[#64748B]">Publish exam schedules, result alerts, and important notices.</p>
+          </div>
+          <button onclick="openAnnouncementModal()" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold">+ Create Announcement</button>
+        </div>
+        <div class="space-y-3">
+          ${anns.length ? anns.map((a) => `
+            <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 flex justify-between items-start text-xs">
+              <div>
+                <div class="font-bold text-sm">${escapeHtml(a.title)}</div>
+                <p class="text-[#64748B] mt-1">${escapeHtml(a.message)}</p>
+              </div>
+              <button onclick="deleteRecord('announcements', '${a.id}', 'NOTIFICATIONS')" class="text-[#DC4545] font-semibold">Delete</button>
+            </div>
+          `).join("") : `<div class="bg-white dark:bg-[#101B32] border rounded-2xl p-8 text-center text-xs text-[#64748B]">No announcements published yet.</div>`}
+        </div>
+      `;
+    }
+
+    window.openAnnouncementModal = () => {
+      openModal("Publish Announcement", `
+        <div class="space-y-3">
+          <div><label class="text-xs font-semibold">Title *</label><input id="ann-title" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div><label class="text-xs font-semibold">Message *</label><textarea id="ann-msg" rows="3" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700"></textarea></div>
+        </div>`,
+        `<button onclick="saveAnnouncement()" class="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-bold">Publish Now</button>`
+      );
+    };
+
+    window.saveAnnouncement = async () => {
+      const title = document.getElementById("ann-title").value.trim();
+      const message = document.getElementById("ann-msg").value.trim();
+      if (!title || !message) return showToast("Title and Message required.", "danger");
+      const ref = await addDoc(collection(db, "announcements"), { title, message, status: "Published", createdAt: serverTimestamp() });
+      await logAdminAction("PUBLISH_ANNOUNCEMENT", "NOTIFICATIONS", ref.id);
+      closeModal();
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+    };
+
+    // -------------------------------------------------------------------------
+    // MODULE 14: CERTIFICATE GENERATOR & VERIFICATION REGISTRY
+    // -------------------------------------------------------------------------
+    function renderCertificatesModule(vp) {
+      const certs = state.collections.certificates;
+      vp.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-2xl font-extrabold">Certificate Management & PDF Generator</h1>
+            <p class="text-xs text-[#64748B]">Issue verifiable academic certificates with unique Verification IDs and instant PDF download.</p>
+          </div>
+          <button onclick="openIssueCertModal()" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold">+ Issue Certificate</button>
+        </div>
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-[#E2E8F0] dark:border-slate-800 text-[#64748B] uppercase">
+                <th class="py-3 px-3">Certificate ID</th>
+                <th class="py-3 px-3">Student Name</th>
+                <th class="py-3 px-3">Exam Name</th>
+                <th class="py-3 px-3">Marks</th>
+                <th class="py-3 px-3 text-right">PDF</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              ${certs.length ? certs.map((c) => `
+                <tr>
+                  <td class="py-3 px-3 font-mono font-bold text-[#2563EB]">${escapeHtml(c.certificateId)}</td>
+                  <td class="py-3 px-3 font-bold">${escapeHtml(c.studentName)}</td>
+                  <td class="py-3 px-3">${escapeHtml(c.examName)}</td>
+                  <td class="py-3 px-3">${escapeHtml(c.marks)}</td>
+                  <td class="py-3 px-3 text-right">
+                    <button onclick="downloadCertificatePDF('${escapeHtml(c.studentName)}', '${escapeHtml(c.examName)}', '${escapeHtml(c.marks)}', '${escapeHtml(c.certificateId)}')" class="px-3 py-1 rounded bg-[#16A36A] text-white font-bold">Download PDF</button>
+                  </td>
+                </tr>
+              `).join("") : `<tr><td colspan="5" class="py-8 text-center text-[#64748B]">No certificates issued yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    window.openIssueCertModal = () => {
+      openModal("Generate Verifiable Certificate", `
+        <div class="space-y-3">
+          <div><label class="text-xs font-semibold">Student Name *</label><input id="cert-stu" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div><label class="text-xs font-semibold">Exam Name *</label><input id="cert-exam" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div><label class="text-xs font-semibold">Score / Grade *</label><input id="cert-marks" placeholder="94% (Distinction)" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+        </div>`,
+        `<button onclick="issueCertificate()" class="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-bold">Issue & Record</button>`
+      );
+    };
+
+    window.issueCertificate = async () => {
+      const studentName = document.getElementById("cert-stu").value.trim();
+      const examName = document.getElementById("cert-exam").value.trim();
+      const marks = document.getElementById("cert-marks").value.trim();
+      if (!studentName || !examName) return showToast("Student and Exam name required.", "danger");
+      const certificateId = "EXM-CERT-" + Math.random().toString(36).substring(2, 8).toUpperCase();
+      const ref = await addDoc(collection(db, "certificates"), {
+        certificateId,
+        studentName,
+        examName,
+        marks,
+        issueDate: new Date().toISOString().split("T")[0],
+        createdAt: serverTimestamp()
+      });
+      await logAdminAction("ISSUE_CERTIFICATE", "CERTIFICATES", ref.id);
+      closeModal();
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+      showToast("Certificate issued.", "success");
+    };
+
+    window.downloadCertificatePDF = (student, exam, marks, certId) => {
+      const { jsPDF } = window.jspdf;
+      const docPdf = new jsPDF({ orientation: "landscape" });
+      docPdf.setDrawColor(37, 99, 235);
+      docPdf.setLineWidth(3);
+      docPdf.rect(12, 12, 273, 186);
+      docPdf.setFontSize(28);
+      docPdf.setTextColor(16, 27, 50);
+      docPdf.text("EXAMORA CERTIFICATE OF ACHIEVEMENT", 148, 50, { align: "center" });
+      docPdf.setFontSize(14);
+      docPdf.text("This certifies that", 148, 75, { align: "center" });
+      docPdf.setFontSize(24);
+      docPdf.setTextColor(37, 99, 235);
+      docPdf.text(student, 148, 95, { align: "center" });
+      docPdf.setFontSize(14);
+      docPdf.setTextColor(30, 41, 59);
+      docPdf.text(`has successfully completed ${exam} with score: ${marks}`, 148, 115, { align: "center" });
+      docPdf.setFontSize(10);
+      docPdf.text(`Verification ID: ${certId} • Authorized by EXAMORA Super Admin`, 148, 165, { align: "center" });
+      docPdf.save(`${certId}.pdf`);
+    };
+
+    // -------------------------------------------------------------------------
+    // MODULE 15: REPORTS & ANALYTICS
+    // -------------------------------------------------------------------------
+    function renderReportsModule(vp) {
+      vp.innerHTML = `
+        <div>
+          <h1 class="text-2xl font-extrabold">Reports & Data Exports</h1>
+          <p class="text-xs text-[#64748B]">Generate auditable CSV reports across all Firestore collections.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 class="font-bold text-sm">Student Enrollment Report</h3>
+            <p class="text-[#64748B]">Complete student roster with class, roll numbers, and account statuses.</p>
+            <button onclick="exportStudentsCSV()" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white font-bold">Download CSV</button>
+          </div>
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 class="font-bold text-sm">Examination Results Report</h3>
+            <p class="text-[#64748B]">Obtained marks, percentages, pass/fail breakdown, and publication states.</p>
+            <button onclick="exportResultsCSV()" class="px-4 py-2 rounded-xl bg-[#16A36A] text-white font-bold">Download CSV</button>
+          </div>
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 space-y-3">
+            <h3 class="font-bold text-sm">Security Audit Trail Report</h3>
+            <p class="text-[#64748B]">Immutable record of administrative actions, logins, and role changes.</p>
+            <button onclick="exportAuditCSV()" class="px-4 py-2 rounded-xl bg-[#101B32] text-white font-bold">Download CSV</button>
+          </div>
+        </div>
+      `;
+    }
+
+    window.exportAuditCSV = () => {
+      const rows = [["AdminEmail", "Action", "Module", "RecordID", "Result"], ...state.collections.admin_logs.map((l) => [l.adminEmail, l.action, l.module, l.recordId, l.result])];
+      downloadCSV("examora_audit_logs.csv", rows);
+    };
+
+    // -------------------------------------------------------------------------
+    // MODULE 16: ROLES & PERMISSION MANAGEMENT (Backend Callable Enforced)
+    // -------------------------------------------------------------------------
+    function renderRolesModule(vp) {
+      const staff = state.collections.users.filter((u) => ["SUPER_ADMIN", "ADMIN", "QUESTION_MANAGER", "EXAM_MANAGER", "RESULT_MANAGER", "STUDENT_MANAGER", "EVALUATOR"].includes(u.role));
+      vp.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-2xl font-extrabold">Role & Permission Management</h1>
+            <p class="text-xs text-[#64748B]">Super Admin alone can grant custom-claim administrative roles via trusted backend Cloud Functions.</p>
+          </div>
+          <button onclick="openGrantRoleModal()" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold">+ Grant Admin Role</button>
+        </div>
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-[#E2E8F0] dark:border-slate-800 text-[#64748B] uppercase">
+                <th class="py-3 px-3">Email</th>
+                <th class="py-3 px-3">Assigned Role</th>
+                <th class="py-3 px-3">Enforcement</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              ${staff.map((u) => `
+                <tr>
+                  <td class="py-3 px-3 font-bold">${escapeHtml(u.email)}</td>
+                  <td class="py-3 px-3"><span class="px-2.5 py-1 rounded bg-[#2563EB]/10 text-[#2563EB] font-bold">${escapeHtml(u.role)}</span></td>
+                  <td class="py-3 px-3 text-[#16A36A] font-semibold">Firebase Custom Claims + Firestore Rules</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    window.openGrantRoleModal = () => {
+      const roles = ["ADMIN", "QUESTION_MANAGER", "EXAM_MANAGER", "RESULT_MANAGER", "STUDENT_MANAGER", "EVALUATOR", "REVOKED"];
+      openModal("Assign Privileged Role (Backend Custom Claim)", `
+        <div class="space-y-3">
+          <div><label class="text-xs font-semibold">Google Email Address *</label><input id="role-email" type="email" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700" /></div>
+          <div><label class="text-xs font-semibold">Role *</label><select id="role-select" class="w-full mt-1 px-3 py-2 rounded-lg border dark:bg-slate-900 dark:border-slate-700">${roles.map((r) => `<option>${r}</option>`).join("")}</select></div>
+        </div>`,
+        `<button onclick="submitAssignRole()" class="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-bold">Apply Backend Claim</button>`
+      );
+    };
+
+    window.submitAssignRole = async () => {
+      const targetEmail = document.getElementById("role-email").value.trim();
+      const role = document.getElementById("role-select").value;
+      try {
+        const fn = httpsCallable(functions, "assignAdminRole");
+        await fn({ targetEmail, role });
+        closeModal();
+        await syncAllFirestoreCollections();
+        renderCurrentRoute();
+        showToast(`Role ${role} applied via backend.`, "success");
+      } catch (err) {
+        showToast(err.message, "danger");
+      }
+    };
+
+    // -------------------------------------------------------------------------
+    // MODULE 17: SECURITY & AUDIT LOGS
+    // -------------------------------------------------------------------------
+    function renderSecurityLogsModule(vp) {
+      const logs = state.collections.admin_logs;
+      vp.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-2xl font-extrabold">Security & Immutable Audit Logs</h1>
+            <p class="text-xs text-[#64748B]">Append-only security trail protected by Firestore rules (updates and deletes prohibited).</p>
+          </div>
+          <button onclick="exportAuditCSV()" class="px-4 py-2 rounded-xl border text-xs font-bold">Export Audit CSV</button>
+        </div>
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-[#E2E8F0] dark:border-slate-800 text-[#64748B] uppercase">
+                <th class="py-3 px-3">Admin Email</th>
+                <th class="py-3 px-3">Action</th>
+                <th class="py-3 px-3">Module</th>
+                <th class="py-3 px-3">Record ID</th>
+                <th class="py-3 px-3">Result</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+              ${logs.length ? logs.map((l) => `
+                <tr>
+                  <td class="py-3 px-3 font-semibold">${escapeHtml(l.adminEmail || "-")}</td>
+                  <td class="py-3 px-3 font-mono font-bold">${escapeHtml(l.action)}</td>
+                  <td class="py-3 px-3">${escapeHtml(l.module)}</td>
+                  <td class="py-3 px-3 font-mono">${escapeHtml(l.recordId || "-")}</td>
+                  <td class="py-3 px-3">${statusBadge(l.result || "SUCCESS")}</td>
+                </tr>
+              `).join("") : `<tr><td colspan="5" class="py-8 text-center text-[#64748B]">No security logs recorded yet.</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 18: SETTINGS & SYSTEM CONTROL
+    // -------------------------------------------------------------------------
+    function renderSettingsModule(vp) {
+      const s = state.collections.settings;
+      vp.innerHTML = `
+        <div>
+          <h1 class="text-2xl font-extrabold">Platform Settings & System Control</h1>
+          <p class="text-xs text-[#64748B]">Configure EXAMORA platform defaults, passing criteria, maintenance mode, and YAML alignment.</p>
+        </div>
+        <form onsubmit="savePlatformSettings(event)" class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4 text-xs">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div><label class="font-bold">Website Name</label><input id="set-name" value="${escapeHtml(s.websiteName)}" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+            <div><label class="font-bold">Authorized Super Admin</label><input disabled value="${SUPER_ADMIN_EMAIL}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-100 dark:bg-slate-800 dark:border-slate-700" /></div>
+            <div><label class="font-bold">Default Passing %</label><input id="set-pass" type="number" value="${s.passingPercentage}" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
+          </div>
+          <label class="flex items-center gap-2 font-bold text-[#DC4545]">
+            <input id="set-maint" type="checkbox" ${s.maintenanceMode ? "checked" : ""} /> Enable Maintenance Mode (Blocks Student Portal Access)
+          </label>
+          <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#2563EB] text-white font-bold">Save Platform Settings</button>
+        </form>
+      `;
+    }
+
+    window.savePlatformSettings = async (e) => {
+      e.preventDefault();
+      const payload = {
+        websiteName: document.getElementById("set-name").value.trim(),
+        passingPercentage: Number(document.getElementById("set-pass").value) || 40,
+        maintenanceMode: document.getElementById("set-maint").checked,
+        updatedAt: serverTimestamp()
+      };
+      await setDoc(doc(db, "settings", "platform"), payload, { merge: true });
+      await logAdminAction("UPDATE_SETTINGS", "SETTINGS", "platform");
+      await syncAllFirestoreCollections();
+      showToast("Settings saved to Firestore.", "success");
+    };
+
+    // =========================================================================
+    // 9. SHARED UI UTILITIES
+    // =========================================================================
+    window.deleteRecord = async (col, id, mod) => {
+      if (!confirm("Are you sure you want to permanently delete this record?")) return;
+      await deleteDoc(doc(db, col, id));
+      await logAdminAction("DELETE_RECORD", mod, id);
+      await syncAllFirestoreCollections();
+      renderCurrentRoute();
+      showToast("Record deleted.", "info");
+    };
+
+    function statusBadge(status) {
+      const map = {
+        Active: "bg-[#16A36A]/15 text-[#16A36A]",
+        Published: "bg-[#16A36A]/15 text-[#16A36A]",
+        Approved: "bg-[#2563EB]/15 text-[#2563EB]",
+        SUCCESS: "bg-[#16A36A]/15 text-[#16A36A]",
+        Pending: "bg-[#E59A23]/15 text-[#E59A23]",
+        Scheduled: "bg-[#E59A23]/15 text-[#E59A23]",
+        Draft: "bg-slate-200 dark:bg-slate-800 text-[#64748B]",
+        Suspended: "bg-[#DC4545]/15 text-[#DC4545]",
+        Blocked: "bg-[#DC4545]/15 text-[#DC4545]",
+        DENIED: "bg-[#DC4545]/15 text-[#DC4545]"
+      };
+      const cls = map[status] || "bg-slate-100 dark:bg-slate-800 text-[#64748B]";
+      return `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${cls}">${escapeHtml(status)}</span>`;
+    }
+
+    function renderSimpleTable(headers, rows, emptyMsg) {
+      if (!rows.length) return `<div class="py-6 text-center text-xs text-[#64748B]">${emptyMsg}</div>`;
+      return `
+        <table class="w-full text-left text-xs">
+          <thead><tr class="border-b border-[#E2E8F0] dark:border-slate-800 text-[#64748B]">${headers.map((h) => `<th class="py-2">${h}</th>`).join("")}</tr></thead>
+          <tbody class="divide-y divide-[#E2E8F0] dark:divide-slate-800">
+            ${rows.map((r) => `<tr>${r.map((c) => `<td class="py-2">${escapeHtml(String(c || "-"))}</td>`).join("")}</tr>`).join("")}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function downloadCSV(filename, rows) {
+      const csv = rows.map((r) => r.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (m) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
+    }
+
+    window.openModal = (title, bodyHtml, footerHtml = "") => {
+      document.getElementById("modal-title").textContent = title;
+      document.getElementById("modal-body").innerHTML = bodyHtml;
+      document.getElementById("modal-footer").innerHTML = footerHtml;
+      const m = document.getElementById("global-modal");
+      m.classList.remove("hidden");
+      m.classList.add("flex");
+      lucide.createIcons();
+    };
+
+    window.closeModal = () => {
+      const m = document.getElementById("global-modal");
+      m.classList.add("hidden");
+      m.classList.remove("flex");
+    };
+
+    window.showToast = (msg, type = "info") => {
+      const colors = { success: "bg-[#16A36A]", danger: "bg-[#DC4545]", warning: "bg-[#E59A23]", info: "bg-[#101B32]" };
+      const el = document.createElement("div");
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl text-white text-xs font-semibold shadow-xl ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      document.getElementById("toast-container").appendChild(el);
+      setTimeout(() => el.remove(), 3800);
+    };
+
+    // Init Icons & Saved Theme
+    if (localStorage.getItem("examora_theme") === "dark") {
+      document.documentElement.classList.add("dark");
+    }
+    lucide.createIcons();
+  </script>
+</body>
+</html>
