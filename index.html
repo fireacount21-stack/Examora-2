@@ -77,12 +77,39 @@
       border: 3px solid #101B32;
       box-shadow: inset 0 0 0 3px #E59A23, 0 14px 35px rgba(16, 27, 50, 0.14);
     }
+    @keyframes spinFast {
+      to { transform: rotate(360deg); }
+    }
+    .examora-spinner {
+      animation: spinFast 0.78s linear infinite;
+    }
   </style>
 </head>
 <body class="bg-[#F4F7FC] text-[#1E293B] dark:bg-[#0B1221] dark:text-slate-100 antialiased selection:bg-[#2563EB] selection:text-white">
 
   <!-- TOAST NOTIFICATIONS -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- PROFESSIONAL GLOBAL LOADING OVERLAY -->
+  <div id="examora-global-loader" class="fixed inset-0 z-[130] hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4 transition-opacity duration-200">
+    <div class="max-w-sm w-full bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-700 rounded-2xl p-6 shadow-2xl text-center space-y-4">
+      <div class="flex items-center justify-center gap-2 text-xs font-extrabold tracking-wider text-[#2563EB] uppercase">
+        <span class="w-2 h-2 rounded-full bg-[#2563EB]"></span>
+        <span>EXAMORA</span>
+      </div>
+      <div class="relative w-14 h-14 mx-auto flex items-center justify-center">
+        <div class="w-14 h-14 rounded-full border-4 border-[#2563EB]/20 border-t-[#2563EB] examora-spinner"></div>
+        <i data-lucide="graduation-cap" class="w-5 h-5 text-[#2563EB] absolute"></i>
+      </div>
+      <div class="space-y-1">
+        <div id="examora-loader-title" class="text-base font-extrabold text-[#1E293B] dark:text-white">Loading...</div>
+        <p id="examora-loader-sub" class="text-xs text-[#64748B]">Please wait while EXAMORA synchronizes your records.</p>
+      </div>
+      <div id="examora-slow-notice" class="hidden p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300/70 text-[11px] font-bold text-[#B45309] dark:text-amber-300">
+        Still loading... Please wait.
+      </div>
+    </div>
+  </div>
 
   <!-- FIRST-LOGIN CERTIFICATE CONGRATULATIONS CELEBRATION OVERLAY -->
   <div id="cert-celebration-overlay" class="fixed inset-0 z-[120] hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto">
@@ -181,20 +208,27 @@
   </section>
 
   <!-- ===================================================================== -->
-  <!-- VIEW 2: ACCOUNT STATUS GATE (Suspended / Rejected / Maintenance)      -->
+  <!-- VIEW 2: ACCOUNT STATUS GATE & PROFESSIONAL SUSPENSION POPUP           -->
   <!-- ===================================================================== -->
-  <section id="status-gate-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-[#F4F7FC] dark:bg-[#0B1221]">
-    <div class="max-w-md w-full bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-8 text-center shadow-xl space-y-4">
-      <div id="gate-icon-box" class="w-16 h-16 mx-auto rounded-2xl bg-[#E59A23]/15 text-[#E59A23] flex items-center justify-center">
-        <i data-lucide="clock" class="w-8 h-8"></i>
+  <section id="status-gate-screen" class="hidden fixed inset-0 z-[115] min-h-screen flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md overflow-y-auto">
+    <div class="max-w-lg w-full bg-white dark:bg-[#101B32] border-2 border-[#DC4545]/40 rounded-3xl p-6 sm:p-8 text-center shadow-2xl space-y-5">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#DC4545]/10 text-[#DC4545] text-[11px] font-extrabold uppercase tracking-wider">
+        <span>EXAMORA • SECURITY &amp; ACCESS CONTROL</span>
       </div>
-      <h2 id="gate-title" class="text-xl font-extrabold">Account Notice</h2>
-      <p id="gate-message" class="text-xs text-[#64748B] leading-relaxed">
+      <div id="gate-icon-box" class="w-16 h-16 mx-auto rounded-2xl bg-[#DC4545]/15 text-[#DC4545] flex items-center justify-center">
+        <i data-lucide="shield-ban" class="w-8 h-8"></i>
+      </div>
+      <h2 id="gate-title" class="text-2xl font-extrabold text-[#1E293B] dark:text-white">Account Suspended</h2>
+      <div id="gate-message" class="text-xs sm:text-sm text-[#475569] dark:text-slate-300 leading-relaxed space-y-3 text-left bg-[#F4F7FC] dark:bg-slate-900/90 p-5 rounded-2xl border border-[#E2E8F0] dark:border-slate-800">
         Checking your student account status...
-      </p>
-      <div class="pt-2 flex justify-center gap-3">
-        <button type="button" onclick="refreshStudentGate()" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold cursor-pointer">Check Status Again</button>
-        <button type="button" onclick="handleStudentLogout()" class="px-4 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 text-xs font-semibold cursor-pointer">Logout</button>
+      </div>
+      <div class="pt-1 flex flex-col sm:flex-row items-center justify-center gap-3">
+        <a id="gate-contact-admin-btn" href="mailto:ehtesab019@gmail.com?subject=EXAMORA%20Account%20Suspension%20%E2%80%93%20Assistance%20Required" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-[#DC4545] hover:bg-red-700 text-white text-xs font-extrabold shadow-lg shadow-red-600/20 inline-flex items-center justify-center gap-2 transition cursor-pointer">
+          <i data-lucide="mail" class="w-4 h-4"></i>
+          <span>Contact Administrator</span>
+        </a>
+        <button id="gate-recheck-btn" type="button" onclick="refreshStudentGate()" class="w-full sm:w-auto px-4 py-3 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">Check Account Status</button>
+        <button type="button" onclick="handleStudentLogout()" class="w-full sm:w-auto px-4 py-3 rounded-xl border border-[#E2E8F0] dark:border-slate-700 text-xs font-bold cursor-pointer">Logout</button>
       </div>
     </div>
   </section>
@@ -502,12 +536,149 @@
       if (sideNameEl) sideNameEl.textContent = name;
     }
 
+    // =========================================================================
+    // PROFESSIONAL GLOBAL LOADING CONTROLLER (NON-OVERLAPPING & SLOW-AWARE)
+    // =========================================================================
+    let studentLoaderCount = 0;
+    let studentSlowTimer = null;
+
+    function showStudentLoader(title = "Loading...", subText = "Please wait while EXAMORA synchronizes your data...") {
+      // Never interrupt an active live examination with a blocking global overlay
+      if (state.route === "live-exam" && state.activeExam) return;
+
+      studentLoaderCount++;
+      const el = document.getElementById("examora-global-loader");
+      const titleEl = document.getElementById("examora-loader-title");
+      const subEl = document.getElementById("examora-loader-sub");
+      const slowEl = document.getElementById("examora-slow-notice");
+
+      if (titleEl) titleEl.textContent = title;
+      if (subEl) subEl.textContent = subText;
+      if (slowEl) slowEl.classList.add("hidden");
+      if (el) {
+        el.classList.remove("hidden");
+        el.classList.add("flex");
+      }
+
+      if (studentSlowTimer) clearTimeout(studentSlowTimer);
+      studentSlowTimer = setTimeout(() => {
+        if (studentLoaderCount > 0 && slowEl) {
+          slowEl.classList.remove("hidden");
+        }
+      }, 3500);
+    }
+
+    function hideStudentLoader(force = false) {
+      if (force) {
+        studentLoaderCount = 0;
+      } else {
+        studentLoaderCount = Math.max(0, studentLoaderCount - 1);
+      }
+      if (studentLoaderCount === 0) {
+        if (studentSlowTimer) clearTimeout(studentSlowTimer);
+        const el = document.getElementById("examora-global-loader");
+        const slowEl = document.getElementById("examora-slow-notice");
+        if (slowEl) slowEl.classList.add("hidden");
+        if (el) {
+          el.classList.add("hidden");
+          el.classList.remove("flex");
+        }
+      }
+    }
+
+    function classifyStudentFirebaseError(err) {
+      const code = String(err?.code || "");
+      const msg = String(err?.message || "");
+      if (!navigator.onLine || code === "unavailable" || msg.toLowerCase().includes("network") || msg.toLowerCase().includes("offline")) {
+        return "Connection problem. Please check your internet connection and try again.";
+      }
+      if (code === "permission-denied") {
+        return "Access restricted by security rules or account suspension. Please contact the Administrator if this persists.";
+      }
+      return msg || "Unable to complete request. Please try again.";
+    }
+
+    function renderInlineSectionLoading(title = "Loading...") {
+      return `
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-10 text-center space-y-3 shadow-sm">
+          <div class="w-11 h-11 mx-auto rounded-full border-4 border-[#2563EB]/20 border-t-[#2563EB] examora-spinner"></div>
+          <div class="text-sm font-extrabold text-[#1E293B] dark:text-white">${escapeHtml(title)}</div>
+          <p class="text-xs text-[#64748B]">Fetching verified data from EXAMORA...</p>
+        </div>
+      `;
+    }
+
+    function renderInlineSectionError(errText, retryJs) {
+      return `
+        <div class="bg-white dark:bg-[#101B32] border border-red-200 dark:border-red-900 rounded-2xl p-8 text-center space-y-3 shadow-sm">
+          <div class="w-12 h-12 mx-auto rounded-2xl bg-[#DC4545]/10 text-[#DC4545] flex items-center justify-center">
+            <i data-lucide="wifi-off" class="w-6 h-6"></i>
+          </div>
+          <div class="text-base font-extrabold text-[#DC4545]">Unable to Load Data</div>
+          <p class="text-xs text-[#64748B] max-w-md mx-auto">${escapeHtml(errText)}</p>
+          <button type="button" onclick="${retryJs}" class="px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold shadow cursor-pointer">
+            Retry
+          </button>
+        </div>
+      `;
+    }
+
+    window.handleStudentGoogleLogin = async () => {
+      const btn = document.getElementById("google-signin-btn");
+      const txt = document.getElementById("google-btn-text");
+      const alertEl = document.getElementById("auth-alert");
+      if (alertEl) alertEl.classList.add("hidden");
+      if (btn) btn.disabled = true;
+      if (txt) txt.textContent = "Connecting to Google...";
+
+      showStudentLoader("Signing in to EXAMORA...", "Verifying your Google account...");
+      try {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await signInWithPopup(auth, provider);
+      } catch (err) {
+        if (err?.code === "auth/popup-blocked" || err?.code === "auth/operation-not-supported-in-this-environment") {
+          try {
+            await signInWithRedirect(auth, new GoogleAuthProvider());
+            return;
+          } catch (redirErr) {
+            if (alertEl) {
+              alertEl.className = "mb-4 p-3.5 rounded-xl border border-red-200 bg-red-50 text-[#DC4545] text-xs font-semibold";
+              alertEl.textContent = classifyStudentFirebaseError(redirErr);
+              alertEl.classList.remove("hidden");
+            }
+          }
+        } else if (err?.code !== "auth/popup-closed-by-user") {
+          if (alertEl) {
+            alertEl.className = "mb-4 p-3.5 rounded-xl border border-red-200 bg-red-50 text-[#DC4545] text-xs font-semibold";
+            alertEl.textContent = mapAuthError(err?.code, classifyStudentFirebaseError(err));
+            alertEl.classList.remove("hidden");
+          }
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+        if (txt) txt.textContent = "Continue with Google";
+        hideStudentLoader(true);
+      }
+    };
+
+    getRedirectResult(auth).catch((err) => {
+      const alertEl = document.getElementById("auth-alert");
+      if (err?.message && alertEl) {
+        alertEl.className = "mb-4 p-3.5 rounded-xl border border-red-200 bg-red-50 text-[#DC4545] text-xs font-semibold";
+        alertEl.textContent = classifyStudentFirebaseError(err);
+        alertEl.classList.remove("hidden");
+      }
+    });
+
     window.handleStudentLogout = async () => {
       clearAllListeners();
       if (state.timerInterval) clearInterval(state.timerInterval);
+      hideStudentLoader(true);
       await signOut(auth);
       state.user = null;
       state.profile = null;
+      state.profileComplete = false;
       const gBtn = document.getElementById("google-signin-btn");
       const gTxt = document.getElementById("google-btn-text");
       if (gBtn) gBtn.disabled = false;
@@ -548,41 +719,64 @@
       return `STU-${Date.now().toString().slice(-4)}${suffix}`;
     }
 
-    // Permission-safe profile loader: auto-assigns Student ID for any new Gmail login & never blocks on minor rule quirks
+    function showSuspendedAccountPopup() {
+      const exactSuspensionHtml = `
+        <p class="font-semibold text-[#1E293B] dark:text-white">Your account has been temporarily suspended due to unusual activity or a violation of our platform policies.</p>
+        <p>As a result, access to your EXAMORA account has been restricted.</p>
+        <p>If you believe this action was taken by mistake, please contact the administration for further assistance.</p>
+        <p>Thank you for your understanding.</p>
+        <p class="font-extrabold text-[#101B32] dark:text-blue-300 pt-1">— EXAMORA Administration</p>
+      `;
+      showStatusGate("shield-ban", "Account Suspended", exactSuspensionHtml, true);
+    }
+
+    // Permission-safe profile loader: auto-assigns Student ID for any new Gmail login & enforces suspension strictly
     async function loadAndEnterStudentPortal(firebaseUser) {
-      const gmailName = getGmailAccountName(firebaseUser);
-      applyGreetingBanner(gmailName);
-
-      // 1. Safely check platform settings (ignore permission error if doc not created yet)
+      showStudentLoader("Checking your account status...", "Verifying your EXAMORA student account and permissions...");
       try {
-        const settingsSnap = await getDoc(doc(db, "settings", "platform"));
-        if (settingsSnap.exists()) {
-          state.settings = { ...state.settings, ...settingsSnap.data() };
-        }
-        if (state.settings.maintenanceMode) {
-          showStatusGate(
-            "wrench",
-            "Platform Under Maintenance",
-            "EXAMORA is currently undergoing scheduled maintenance by the Administrator. Please check back shortly."
-          );
-          return;
-        }
-      } catch (setErr) {
-        console.warn("Settings read skipped:", setErr.message);
-      }
+        const gmailName = getGmailAccountName(firebaseUser);
+        applyGreetingBanner(gmailName);
 
-      // 2. Read ONLY own document `users/{uid}`
-      let profileData = null;
-      const userRef = doc(db, "users", firebaseUser.uid);
-
-      try {
-        const directSnap = await getDoc(userRef);
-        if (directSnap.exists()) {
-          profileData = directSnap.data();
+        // 1. Safely check platform settings (ignore permission error if doc not created yet)
+        try {
+          const settingsSnap = await getDoc(doc(db, "settings", "platform"));
+          if (settingsSnap.exists()) {
+            state.settings = { ...state.settings, ...settingsSnap.data() };
+          }
+          if (state.settings.maintenanceMode) {
+            showStatusGate(
+              "wrench",
+              "Platform Under Maintenance",
+              "<p>EXAMORA is currently undergoing scheduled maintenance by the Administrator. Please check back shortly.</p>",
+              false
+            );
+            return;
+          }
+        } catch (setErr) {
+          console.warn("Settings read skipped:", setErr.message);
         }
-      } catch (readErr) {
-        console.warn("Direct profile read warning:", readErr.message);
-      }
+
+        // 2. Read ONLY own document `users/{uid}`
+        let profileData = null;
+        const userRef = doc(db, "users", firebaseUser.uid);
+
+        try {
+          const directSnap = await getDoc(userRef);
+          if (directSnap.exists()) {
+            profileData = directSnap.data();
+          }
+        } catch (readErr) {
+          console.warn("Direct profile read warning:", readErr.message);
+          if (!navigator.onLine || readErr?.code === "unavailable") {
+            showStatusGate(
+              "wifi-off",
+              "Connection Problem",
+              `<p>${escapeHtml(classifyStudentFirebaseError(readErr))}</p>`,
+              false
+            );
+            return;
+          }
+        }
 
       const autoId = profileData?.studentId || buildAutoStudentId(firebaseUser.uid);
 
@@ -640,41 +834,46 @@
         document.getElementById("top-student-avatar").src = `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=2563EB&color=fff`;
       }
 
-      // 4. Only block if Admin explicitly marked account Suspended / Blocked / Rejected
-      const status = (state.profile.status || "Active").toLowerCase();
-      if (status === "suspended" || status === "blocked") {
-        state.profileComplete = false;
-        showStatusGate(
-          "ban",
-          "Account Suspended",
-          `Hi ${displayName}, your student account has been suspended by the Administrator.`
-        );
-        return;
-      }
-      if (status === "rejected") {
-        state.profileComplete = false;
-        showStatusGate(
-          "x-circle",
-          "Registration Rejected",
-          `Hi ${displayName}, your student registration was not approved.`
-        );
-        return;
-      }
+        // 4. Only block if Admin explicitly marked account Suspended / Blocked / Rejected
+        const status = (state.profile.status || "Active").toLowerCase();
+        if (status === "suspended" || status === "blocked") {
+          state.profileComplete = false;
+          clearAllListeners();
+          if (state.timerInterval) clearInterval(state.timerInterval);
+          state.activeExam = null;
+          state.activeAttemptId = null;
+          showSuspendedAccountPopup();
+          return;
+        }
+        if (status === "rejected") {
+          state.profileComplete = false;
+          clearAllListeners();
+          showStatusGate(
+            "x-circle",
+            "Registration Rejected",
+            `<p>Hi ${escapeHtml(displayName)}, your student registration was not approved. Please contact the Administrator for details.</p>`,
+            true
+          );
+          return;
+        }
 
-      // 5. MANDATORY PROFILE COMPLETION GATE CHECK (Supports Class 2, 3, 4, 5, 6, etc.)
-      if (!isStudentProfileComplete(state.profile)) {
-        state.profileComplete = false;
-        clearAllListeners();
-        openProfileCompletionGate(firebaseUser, state.profile);
-        return;
-      }
+        // 5. MANDATORY PROFILE COMPLETION GATE CHECK (Supports Class 2, 3, 4, 5, 6, etc.)
+        if (!isStudentProfileComplete(state.profile)) {
+          state.profileComplete = false;
+          clearAllListeners();
+          openProfileCompletionGate(firebaseUser, state.profile);
+          return;
+        }
 
-      // 6. Profile is complete -> Unlock Student Portal & open Dashboard
-      state.profileComplete = true;
-      showScreen("shell");
-      startAdminSyncedListeners();
-      renderStudentSidebar();
-      renderStudentRoute();
+        // 6. Profile is complete -> Unlock Student Portal & open Dashboard
+        state.profileComplete = true;
+        showScreen("shell");
+        startAdminSyncedListeners();
+        renderStudentSidebar();
+        renderStudentRoute();
+      } finally {
+        hideStudentLoader(true);
+      }
     }
 
     function isStudentProfileComplete(p) {
@@ -800,10 +999,14 @@
       lucide.createIcons();
     }
 
-    function showStatusGate(icon, title, message) {
+    function showStatusGate(icon, title, messageHtml, isSuspended = false) {
       document.getElementById("gate-icon-box").innerHTML = `<i data-lucide="${icon}" class="w-8 h-8"></i>`;
       document.getElementById("gate-title").textContent = title;
-      document.getElementById("gate-message").textContent = message;
+      document.getElementById("gate-message").innerHTML = messageHtml;
+      const contactBtn = document.getElementById("gate-contact-admin-btn");
+      if (contactBtn) {
+        contactBtn.classList.toggle("hidden", !isSuspended);
+      }
       showScreen("gate");
     }
 
@@ -993,7 +1196,10 @@
           if (st === "suspended" || st === "blocked") {
             state.profileComplete = false;
             clearAllListeners();
-            showStatusGate("ban", "Account Suspended", "Your access was suspended by the Administrator.");
+            if (state.timerInterval) clearInterval(state.timerInterval);
+            state.activeExam = null;
+            state.activeAttemptId = null;
+            showSuspendedAccountPopup();
             return;
           }
           if (!isStudentProfileComplete(updated)) {
@@ -1423,19 +1629,39 @@
 
     window.saveStudentProfile = async (e) => {
       e.preventDefault();
+      if (state.isSavingProfile) return;
       const name = document.getElementById("prof-name").value.trim();
       const phone = document.getElementById("prof-phone").value.trim();
       const dob = document.getElementById("prof-dob").value.trim();
       if (!name) return showToast("Student Name cannot be empty.", "danger");
-      await setDoc(doc(db, "users", state.profileDocId), {
-        name,
-        fullName: name,
-        phone,
-        dob,
-        updatedAt: serverTimestamp()
-      }, { merge: true });
-      applyGreetingBanner(name);
-      showToast("Profile updated.", "success");
+
+      state.isSavingProfile = true;
+      const submitBtn = e.target?.querySelector('button[type="submit"]');
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Saving your changes...";
+      }
+      showStudentLoader("Saving your changes...", "Updating your student profile in EXAMORA...");
+      try {
+        await setDoc(doc(db, "users", state.profileDocId), {
+          name,
+          fullName: name,
+          phone,
+          dob,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        applyGreetingBanner(name);
+        showToast("Profile updated.", "success");
+      } catch (err) {
+        showToast(classifyStudentFirebaseError(err), "danger");
+      } finally {
+        state.isSavingProfile = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Update Allowed Details";
+        }
+        hideStudentLoader(true);
+      }
     };
 
     window.uploadStudentPhoto = async (input) => {
@@ -1658,6 +1884,12 @@
     }
 
     window.startOrResumeExamAttempt = async (examId) => {
+      if (state.isStartingExam) return;
+      const statusNow = String(state.profile?.status || "Active").toLowerCase();
+      if (statusNow === "suspended" || statusNow === "blocked") {
+        showSuspendedAccountPopup();
+        return;
+      }
       const verifiedCls = getVerifiedStudentClass();
       if (!verifiedCls) {
         return showToast("Class access denied: Registered Class missing in profile.", "danger");
@@ -1671,6 +1903,14 @@
         return showToast(`Exam cannot be started right now (Status: ${life.label}).`, "danger");
       }
 
+      state.isStartingExam = true;
+      const beginBtn = document.getElementById("begin-exam-btn");
+      if (beginBtn) {
+        beginBtn.disabled = true;
+        beginBtn.textContent = "Loading exam questions...";
+      }
+      showStudentLoader("Loading exam questions...", "Preparing your authorized examination paper...");
+      try {
       let attempt = state.attempts.find((a) => a.examId === examId && a.status === "Attempting");
       let attemptId = attempt?.id;
       let startEpoch = attempt?.startedAtEpoch;
@@ -1746,6 +1986,17 @@
       }, 1000);
 
       navigateStudent("live-exam");
+      } catch (err) {
+        showToast(classifyStudentFirebaseError(err), "danger");
+      } finally {
+        state.isStartingExam = false;
+        const beginBtnRestore = document.getElementById("begin-exam-btn");
+        if (beginBtnRestore) {
+          beginBtnRestore.disabled = false;
+          beginBtnRestore.textContent = "Begin Authorized Examination";
+        }
+        hideStudentLoader(true);
+      }
     };
 
     function renderLiveExamInterface(vp) {
@@ -1943,6 +2194,7 @@
       if (!exam || !attemptId) return;
 
       state.isSubmittingExam = true;
+      showStudentLoader("Submitting your examination...", "Calculating your result and saving response record...");
       try {
         // Guard against duplicate submission if attempt was already submitted
         const existingAttemptSnap = await getDoc(doc(db, "exam_attempts", attemptId));
@@ -2048,8 +2300,11 @@
         state.activeExam = null;
         state.activeAttemptId = null;
         navigateStudent("exam-submitted");
+      } catch (err) {
+        showToast(classifyStudentFirebaseError(err), "danger");
       } finally {
         state.isSubmittingExam = false;
+        hideStudentLoader(true);
       }
     };
 
@@ -2081,23 +2336,12 @@
 
     function renderMyResults(vp) {
       if (state.resultsLoading) {
-        vp.innerHTML = `
-          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-10 text-center space-y-2">
-            <div class="text-sm font-bold text-[#2563EB]">Loading Your Published Results...</div>
-            <p class="text-xs text-[#64748B]">Fetching result records from Firestore...</p>
-          </div>
-        `;
+        vp.innerHTML = renderInlineSectionLoading("Calculating or fetching your results...");
         return;
       }
 
       if (state.resultsError) {
-        vp.innerHTML = `
-          <div class="bg-white dark:bg-[#101B32] border border-red-200 dark:border-red-800 rounded-2xl p-8 text-center space-y-3">
-            <div class="text-sm font-bold text-[#DC4545]">Unable to Load Results</div>
-            <p class="text-xs text-[#64748B]">${escapeHtml(state.resultsError)}</p>
-            <button type="button" onclick="startAdminSyncedListeners(); renderStudentRoute()" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold cursor-pointer">Retry</button>
-          </div>
-        `;
+        vp.innerHTML = renderInlineSectionError(state.resultsError, "startAdminSyncedListeners(); renderStudentRoute()");
         return;
       }
 
