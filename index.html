@@ -6,7 +6,7 @@
   <title>EXAMORA — Student Portal</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Inter:wght@400;500;600;700;800&family=Pacifico&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -68,6 +68,15 @@
       z-index: 125;
       animation: petalFall linear forwards;
     }
+    .cert-script-title {
+      font-family: 'Great Vibes', 'Pacifico', cursive;
+      letter-spacing: 0.02em;
+    }
+    .cert-gold-frame {
+      background: linear-gradient(135deg, #FFFDF7 0%, #FFFFFF 48%, #EEF4FF 100%);
+      border: 3px solid #101B32;
+      box-shadow: inset 0 0 0 3px #E59A23, 0 14px 35px rgba(16, 27, 50, 0.14);
+    }
   </style>
 </head>
 <body class="bg-[#F4F7FC] text-[#1E293B] dark:bg-[#0B1221] dark:text-slate-100 antialiased selection:bg-[#2563EB] selection:text-white">
@@ -89,7 +98,7 @@
       </div>
 
       <div class="space-y-1.5">
-        <div class="text-2xl sm:text-4xl font-black tracking-tight text-[#FACC15]">CONGRATULATIONS!</div>
+        <div class="cert-script-title text-4xl sm:text-6xl font-normal tracking-wide text-[#FACC15] drop-shadow">Congratulations!</div>
         <p class="text-sm sm:text-base font-bold text-white">You have achieved something special!</p>
         <p class="text-xs text-slate-300 max-w-xl mx-auto">
           EXAMORA proudly recognizes your hard work and dedication. Your Achievement, Your Pride!
@@ -675,23 +684,33 @@
         const cred = await createUserWithEmailAndPassword(auth, email, pass);
         const generatedStudentId = assignedId || "STU-" + Date.now().toString().slice(-6);
 
+        const baseProfileDoc = {
+          uid: cred.user.uid,
+          name,
+          fullName: name,
+          email,
+          phone,
+          className,
+          studentId: generatedStudentId,
+          rollNumber: "",
+          role: "STUDENT",
+          status: "Active",
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        };
         try {
-          await setDoc(doc(db, "users", cred.user.uid), {
-            uid: cred.user.uid,
-            name,
-            fullName: name,
-            email,
-            phone,
-            className,
-            studentId: generatedStudentId,
-            rollNumber: "",
-            role: "STUDENT",
-            status: "Active",
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
-          });
+          await setDoc(doc(db, "users", cred.user.uid), baseProfileDoc);
         } catch (writeErr) {
-          console.warn("Initial profile write deferred:", writeErr.message);
+          try {
+            await setDoc(doc(db, "users", cred.user.uid), { ...baseProfileDoc, status: "Pending" });
+          } catch (retryErr) {
+            const isPerm = retryErr?.code === "permission-denied" || writeErr?.code === "permission-denied";
+            showAuthAlert(
+              isPerm
+                ? "Insufficient permission to save student profile in Firestore. Please check Firestore security rules for users/{userId}."
+                : (retryErr?.message || writeErr?.message || "Failed to create student profile.")
+            );
+          }
         }
 
         try { await sendEmailVerification(cred.user); } catch {}
@@ -759,7 +778,13 @@
       await loadAndEnterStudentPortal(firebaseUser);
     });
 
-    // Permission-safe profile loader: never fails with permission-denied on valid Gmail login
+    function buildAutoStudentId(uid) {
+      const cleanUid = String(uid || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+      const suffix = cleanUid.slice(-4) || Math.floor(1000 + Math.random() * 9000);
+      return `STU-${Date.now().toString().slice(-4)}${suffix}`;
+    }
+
+    // Permission-safe profile loader: auto-assigns Student ID for any new Gmail login & never blocks on minor rule quirks
     async function loadAndEnterStudentPortal(firebaseUser) {
       const gmailName = getGmailAccountName(firebaseUser);
       applyGreetingBanner(gmailName);
@@ -782,7 +807,7 @@
         console.warn("Settings read skipped:", setErr.message);
       }
 
-      // 2. Read ONLY own document `users/{uid}` (strictly allowed by Firestore rules)
+      // 2. Read ONLY own document `users/{uid}`
       let profileData = null;
       const userRef = doc(db, "users", firebaseUser.uid);
 
@@ -795,7 +820,9 @@
         console.warn("Direct profile read warning:", readErr.message);
       }
 
-      // 3. If no document exists at `users/{uid}`, create baseline profile cleanly without overwriting existing data
+      const autoId = profileData?.studentId || buildAutoStudentId(firebaseUser.uid);
+
+      // 3. If no document exists at `users/{uid}`, create baseline profile with auto-generated Student ID
       if (!profileData) {
         profileData = {
           uid: firebaseUser.uid,
@@ -808,7 +835,7 @@
           rollNumber: "",
           schoolName: "",
           dob: "",
-          studentId: "STU-" + firebaseUser.uid.slice(0, 6).toUpperCase(),
+          studentId: autoId,
           role: "STUDENT",
           status: "Active",
           profileCompleted: false,
@@ -819,27 +846,38 @@
           await setDoc(userRef, profileData, { merge: true });
         } catch (createErr) {
           try {
-            await setDoc(userRef, { ...profileData, status: "Pending" }, { merge: true });
+            await setDoc(userRef, {
+              uid: firebaseUser.uid,
+              name: gmailName,
+              email: (firebaseUser.email || "").toLowerCase(),
+              studentId: autoId,
+              role: "STUDENT"
+            }, { merge: true });
           } catch (retryErr) {
-            console.warn("Profile sync pending Firestore rules:", retryErr.message);
+            console.warn("Baseline profile sync fallback:", retryErr.message);
           }
         }
+      } else if (!profileData.studentId) {
+        profileData.studentId = autoId;
+        try {
+          await setDoc(userRef, { studentId: autoId }, { merge: true });
+        } catch {}
       }
 
-      state.profile = profileData;
+      state.profile = { ...profileData, studentId: profileData.studentId || autoId };
       state.profileDocId = firebaseUser.uid;
 
-      const displayName = getGmailAccountName(firebaseUser, profileData);
+      const displayName = getGmailAccountName(firebaseUser, state.profile);
       applyGreetingBanner(displayName);
-      document.getElementById("top-student-id").textContent = `ID: ${profileData.studentId || firebaseUser.uid.slice(0, 8)}`;
-      if (profileData.photoURL || firebaseUser.photoURL) {
-        document.getElementById("top-student-avatar").src = profileData.photoURL || firebaseUser.photoURL;
+      document.getElementById("top-student-id").textContent = `ID: ${state.profile.studentId}`;
+      if (state.profile.photoURL || firebaseUser.photoURL) {
+        document.getElementById("top-student-avatar").src = state.profile.photoURL || firebaseUser.photoURL;
       } else {
         document.getElementById("top-student-avatar").src = `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=2563EB&color=fff`;
       }
 
       // 4. Only block if Admin explicitly marked account Suspended / Blocked / Rejected
-      const status = (profileData.status || "Active").toLowerCase();
+      const status = (state.profile.status || "Active").toLowerCase();
       if (status === "suspended" || status === "blocked") {
         state.profileComplete = false;
         showStatusGate(
@@ -859,11 +897,11 @@
         return;
       }
 
-      // 5. MANDATORY PROFILE COMPLETION GATE CHECK
-      if (!isStudentProfileComplete(profileData)) {
+      // 5. MANDATORY PROFILE COMPLETION GATE CHECK (Supports Class 2, 3, 4, 5, 6, etc.)
+      if (!isStudentProfileComplete(state.profile)) {
         state.profileComplete = false;
         clearAllListeners();
-        openProfileCompletionGate(firebaseUser, profileData);
+        openProfileCompletionGate(firebaseUser, state.profile);
         return;
       }
 
@@ -978,7 +1016,10 @@
       } catch (err) {
         btn.disabled = false;
         btn.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>Save Profile &amp; Unlock Dashboard</span>';
-        errBox.textContent = "Failed to save profile: " + (err.message || "Permission denied.");
+        const isPerm = err?.code === "permission-denied";
+        errBox.textContent = isPerm
+          ? "Insufficient permission to update student profile. Please verify Firestore security rules allow students to create/update their own users/{uid} document."
+          : ("Failed to save profile: " + (err?.message || "Unknown error."));
         errBox.classList.remove("hidden");
       }
     };
@@ -2640,32 +2681,54 @@
       }));
 
       openModal(
-        "Official Certificate Preview",
-        `<div class="p-6 rounded-2xl border-4 border-[#101B32] ring-2 ring-[#E59A23] bg-white text-[#1E293B] space-y-4 text-center">
-          <div class="flex items-center justify-between text-[11px] font-bold text-[#2563EB]">
-            <span>EXAMORA INSTITUTIONAL PORTAL</span>
-            <span class="px-2.5 py-0.5 rounded-full ${statusStr === "Valid" ? "bg-emerald-100 text-[#16A36A]" : "bg-red-100 text-[#DC4545]"}">${statusStr.toUpperCase()}</span>
+        "Official Colorful Certificate Preview",
+        `<div class="cert-gold-frame rounded-2xl p-6 sm:p-8 text-[#1E293B] space-y-4 text-center relative overflow-hidden">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-extrabold">
+            <span class="px-3 py-1 rounded-full bg-gradient-to-r from-[#101B32] via-[#2563EB] to-[#16A36A] text-white tracking-wider uppercase">
+              EXAMORA • OFFICIAL MERIT &amp; ACHIEVEMENT
+            </span>
+            <span class="px-3 py-1 rounded-full ${statusStr === "Valid" ? "bg-emerald-100 text-[#16A36A] border border-emerald-300" : "bg-red-100 text-[#DC4545] border border-red-300"}">${statusStr.toUpperCase()}</span>
           </div>
-          <h2 class="text-2xl font-extrabold text-[#101B32]">${escapeHtml(c.certificateTitle || "Certificate of Achievement")}</h2>
-          <p class="text-xs text-[#64748B]">${escapeHtml(c.certificateType || "Academic Certificate")} • Issue Date: ${escapeHtml(c.issueDate || "-")}</p>
-          <p class="text-xs">Presented to</p>
-          <div class="text-2xl font-extrabold text-[#2563EB]">${escapeHtml(c.studentName || "")}</div>
-          <p class="text-sm font-bold text-[#101B32]">${escapeHtml(c.courseOrExam || c.examName || "")}</p>
-          <p class="text-xs text-[#64748B] max-w-lg mx-auto">${escapeHtml(c.description || "")}</p>
-          <div class="pt-4 border-t border-slate-200 flex items-end justify-between gap-4 text-xs">
-            <div class="text-left font-mono">
-              <div>Certificate ID: <strong>${escapeHtml(certId)}</strong></div>
-              <div class="text-[10px] text-[#64748B]">Student ID: ${escapeHtml(c.studentAccountId || c.studentId || "-")}</div>
+
+          <div class="cert-script-title text-4xl sm:text-5xl text-[#D97706] pt-1">Congratulations!</div>
+          <h2 class="text-xl sm:text-2xl font-black tracking-wide text-[#101B32] uppercase">${escapeHtml(c.certificateTitle || "Certificate of Achievement")}</h2>
+          <p class="text-xs font-medium text-[#475569]">This colorful certificate of honor is proudly presented to</p>
+
+          <div class="cert-script-title text-3xl sm:text-5xl text-[#1D4ED8] px-6 py-1 border-b-2 border-[#E59A23] inline-block">
+            ${escapeHtml(c.studentName || "")}
+          </div>
+
+          <div class="inline-block px-4 py-1.5 rounded-xl bg-amber-50 border border-[#E59A23]/50 text-xs sm:text-sm font-extrabold text-[#101B32]">
+            ${escapeHtml(c.courseOrExam || c.examName || "Academic Excellence")}
+          </div>
+
+          <p class="text-xs text-[#334155] max-w-lg mx-auto leading-relaxed">${escapeHtml(c.description || "")}</p>
+
+          <div class="pt-4 border-t-2 border-[#E59A23]/40 flex flex-wrap items-end justify-between gap-4 text-xs">
+            <div class="text-left font-mono space-y-0.5">
+              <div><strong>Certificate ID:</strong> <span class="text-[#2563EB] font-bold">${escapeHtml(certId)}</span></div>
+              <div><strong>Issue Date:</strong> ${escapeHtml(c.issueDate || "-")}</div>
+              <div><strong>Student ID:</strong> ${escapeHtml(c.studentAccountId || c.studentId || "-")}</div>
             </div>
-            ${qrUrl ? `<img src="${qrUrl}" alt="Certificate QR" class="w-16 h-16 border rounded p-0.5 bg-white" />` : ""}
-            <div class="text-right">
-              ${c.signatureDataUrl ? `<img src="${c.signatureDataUrl}" alt="Signature" class="h-10 ml-auto mb-1 object-contain" />` : `<div class="h-8 italic font-serif text-sm text-[#101B32]">EXAMORA Admin</div>`}
-              <div class="font-bold border-t border-slate-400 pt-1">Authorized Signature</div>
+
+            <div class="flex flex-col items-center">
+              <div class="w-14 h-14 rounded-full bg-gradient-to-br from-[#101B32] via-[#2563EB] to-[#E59A23] text-white flex flex-col items-center justify-center border-2 border-[#FACC15] shadow-md">
+                <span class="text-[9px] font-black tracking-wider text-[#FACC15]">SEAL</span>
+                <span class="text-[8px] font-bold">VERIFIED</span>
+              </div>
+            </div>
+
+            <div class="flex items-end gap-3">
+              ${qrUrl ? `<img src="${qrUrl}" alt="Certificate QR" class="w-14 h-14 border-2 border-[#101B32] rounded-lg p-0.5 bg-white" />` : ""}
+              <div class="text-right">
+                ${c.signatureDataUrl ? `<img src="${c.signatureDataUrl}" alt="Signature" class="h-10 ml-auto mb-1 object-contain" />` : `<div class="cert-script-title text-2xl text-[#101B32] leading-none">Examora Authority</div>`}
+                <div class="font-bold border-t border-slate-400 pt-1 text-[11px]">Authorized Signature</div>
+              </div>
             </div>
           </div>
         </div>`,
         `<button type="button" onclick="window.print()" class="px-4 py-2 rounded-lg border text-xs font-bold cursor-pointer">Print</button>
-         <button type="button" onclick="downloadStudentCertById('${c.id}')" class="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-bold cursor-pointer">Download PDF</button>
+         <button type="button" onclick="downloadStudentCertById('${c.id}')" class="px-4 py-2 rounded-lg bg-[#16A36A] text-white text-xs font-bold cursor-pointer">Download PDF</button>
          <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-lg bg-[#101B32] text-white text-xs font-bold cursor-pointer">Close</button>`
       );
     };
@@ -2673,10 +2736,6 @@
     window.downloadStudentCertById = async (certDocId) => {
       const c = state.certificates.find((item) => item.id === certDocId);
       if (!c) return;
-      if (c.pdfUrl && c.status !== "Revoked") {
-        window.open(c.pdfUrl, "_blank", "noopener,noreferrer");
-        return;
-      }
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
       const certId = c.certificateId || c.id;
@@ -2692,71 +2751,114 @@
       }));
       const logoUrl = buildExamoraLogoDataUrl();
 
-      pdf.setFillColor(255, 255, 255);
+      // Colorful Royal Cream + Navy + Gold + Emerald/Blue A4 Landscape Certificate
+      pdf.setFillColor(255, 253, 247);
       pdf.rect(0, 0, 297, 210, "F");
+
+      // Decorative Colorful Side Ribbons
+      pdf.setFillColor(16, 27, 50);
+      pdf.rect(0, 0, 10, 210, "F");
+      pdf.setFillColor(229, 154, 35);
+      pdf.rect(10, 0, 4, 210, "F");
+      pdf.setFillColor(37, 99, 235);
+      pdf.rect(283, 0, 14, 210, "F");
+      pdf.setFillColor(22, 163, 106);
+      pdf.rect(280, 0, 3, 210, "F");
+
       pdf.setDrawColor(16, 27, 50);
-      pdf.setLineWidth(2.6);
-      pdf.rect(10, 10, 277, 190);
+      pdf.setLineWidth(2.2);
+      pdf.rect(18, 12, 258, 186);
       pdf.setDrawColor(229, 154, 35);
-      pdf.setLineWidth(1);
-      pdf.rect(14, 14, 269, 182);
+      pdf.setLineWidth(1.1);
+      pdf.rect(21, 15, 252, 180);
 
-      try { pdf.addImage(logoUrl, "PNG", 137.5, 20, 22, 22); } catch {}
+      try { pdf.addImage(logoUrl, "PNG", 136, 18, 20, 20); } catch {}
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(11);
+      pdf.setFontSize(10);
       pdf.setTextColor(37, 99, 235);
-      pdf.text("EXAMORA ACADEMIC CERTIFICATE", 148.5, 49, { align: "center" });
+      pdf.text("EXAMORA ACADEMIC PORTAL", 147, 43, { align: "center" });
 
+      // Flowing calligraphic Congratulations + Title
+      pdf.setFont("times", "italic");
       pdf.setFontSize(26);
-      pdf.setTextColor(16, 27, 50);
-      pdf.text(String(c.certificateTitle || "CERTIFICATE OF ACHIEVEMENT").toUpperCase(), 148.5, 64, { align: "center" });
-
-      pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(12);
-      pdf.setTextColor(30, 41, 59);
-      pdf.text("This certificate is proudly awarded to", 148.5, 79, { align: "center" });
+      pdf.setTextColor(217, 119, 6);
+      pdf.text("Congratulations!", 147, 56, { align: "center" });
 
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(24);
-      pdf.setTextColor(37, 99, 235);
-      pdf.text(String(c.studentName || ""), 148.5, 94, { align: "center" });
+      pdf.setFontSize(21);
+      pdf.setTextColor(16, 27, 50);
+      pdf.text(String(c.certificateTitle || "CERTIFICATE OF ACHIEVEMENT").toUpperCase(), 147, 68, { align: "center" });
 
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(13);
-      pdf.setTextColor(16, 27, 50);
-      pdf.text(`Course / Exam: ${c.courseOrExam || c.examName || ""}`, 148.5, 109, { align: "center" });
+      pdf.setFontSize(11);
+      pdf.setTextColor(71, 85, 105);
+      pdf.text("This certificate is proudly presented to", 147, 80, { align: "center" });
 
-      pdf.setFontSize(10.5);
-      pdf.setTextColor(100, 116, 139);
+      pdf.setFont("times", "bolditalic");
+      pdf.setFontSize(28);
+      pdf.setTextColor(29, 78, 216);
+      pdf.text(String(c.studentName || ""), 147, 95, { align: "center" });
+
+      pdf.setDrawColor(229, 154, 35);
+      pdf.setLineWidth(0.8);
+      pdf.line(85, 99, 209, 99);
+
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(12.5);
+      pdf.setTextColor(16, 27, 50);
+      pdf.text(`Course / Exam: ${c.courseOrExam || c.examName || ""}`, 147, 111, { align: "center" });
+
+      pdf.setFont("helvetica", "normal");
+      pdf.setFontSize(10);
+      pdf.setTextColor(51, 65, 85);
       const descLines = pdf.splitTextToSize(String(c.description || ""), 200);
-      pdf.text(descLines, 148.5, 122, { align: "center" });
+      pdf.text(descLines, 147, 122, { align: "center" });
+
+      // Colorful Official Seal Badge on PDF
+      pdf.setFillColor(16, 27, 50);
+      pdf.circle(147, 156, 12, "F");
+      pdf.setDrawColor(229, 154, 35);
+      pdf.setLineWidth(1.2);
+      pdf.circle(147, 156, 12, "S");
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(6.5);
+      pdf.setTextColor(250, 204, 21);
+      pdf.text("EXAMORA", 147, 155, { align: "center" });
+      pdf.setTextColor(255, 255, 255);
+      pdf.text("SEAL", 147, 160.5, { align: "center" });
 
       if (qrUrl) {
-        try { pdf.addImage(qrUrl, "PNG", 242, 136, 30, 30); } catch {}
+        try { pdf.addImage(qrUrl, "PNG", 238, 138, 28, 28); } catch {}
       }
       if (c.signatureDataUrl) {
         try {
           const fmt = c.signatureDataUrl.includes("image/png") ? "PNG" : "JPEG";
-          pdf.addImage(c.signatureDataUrl, fmt, 185, 142, 42, 16);
+          pdf.addImage(c.signatureDataUrl, fmt, 182, 144, 42, 15);
         } catch {}
+      } else {
+        pdf.setFont("times", "italic");
+        pdf.setFontSize(15);
+        pdf.setTextColor(16, 27, 50);
+        pdf.text("Examora Authority", 203, 155, { align: "center" });
       }
       pdf.setDrawColor(148, 163, 184);
-      pdf.line(180, 160, 232, 160);
+      pdf.line(178, 160, 228, 160);
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(9.5);
+      pdf.setFontSize(9);
       pdf.setTextColor(16, 27, 50);
-      pdf.text("Authorized Signature", 206, 167, { align: "center" });
+      pdf.text("Authorized Signature", 203, 167, { align: "center" });
 
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9.5);
       pdf.setTextColor(37, 99, 235);
-      pdf.text(`Certificate ID: ${certId}  •  Status: ${statusStr}`, 22, 168);
+      pdf.text(`Certificate ID: ${certId}  •  Status: ${statusStr}`, 26, 168);
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(8.5);
       pdf.setTextColor(100, 116, 139);
-      pdf.text(`Issue Date: ${c.issueDate || "-"}  •  Verify: ${verifyUrl}`, 22, 176);
+      pdf.text(`Issue Date: ${c.issueDate || "-"}  •  Verify: ${verifyUrl}`, 26, 176);
 
       pdf.save(`${certId}.pdf`);
+      showToast("Colorful Certificate PDF downloaded.", "success");
     };
 
     window.verifyStudentCertificateById = async () => {
