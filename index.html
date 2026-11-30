@@ -1496,7 +1496,11 @@
 
       const metrics = evaluateStudentAchievementMetrics(state.results);
       const unlockedBadges = metrics.badges.filter((b) => b.unlocked);
-      const allNotifs = getCombinedStudentNotifications();
+      // Keep exam alerts strictly in Bell / Notifications; show only non-exam announcements on Dashboard
+      const dashNotifs = (state.announcements || []).filter((a) => {
+        if (!a.className || String(a.className).trim().toLowerCase() === "all") return true;
+        return normalizeStudentClass(a.className) === verifiedCls;
+      });
 
       vp.innerHTML = `
         <div class="bg-gradient-to-r from-[#101B32] via-[#172B59] to-[#1E3A8A] text-white rounded-2xl p-5 sm:p-6 shadow-xl border border-blue-400/20 space-y-4">
@@ -1556,16 +1560,24 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
           <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
-            <div class="flex items-center justify-between">
-              <h3 class="font-bold text-base">Latest Notifications (${verifiedCls})</h3>
-              <button type="button" onclick="navigateStudent('notifications')" class="text-[#2563EB] font-bold hover:underline cursor-pointer">All Notifications →</button>
-            </div>
-            ${allNotifs.length ? allNotifs.slice(0, 4).map((n) => `
-              <div onclick="openNotificationExamTarget('${escapeHtml(n.id)}', '${escapeHtml(n.examId || "")}')" class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 cursor-pointer hover:border-[#2563EB]">
-                <div class="font-bold text-sm">${escapeHtml(n.title)}</div>
-                <div class="text-[#64748B] mt-0.5">${escapeHtml(n.message)}</div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-base">Latest Notices (${verifiedCls})</h3>
+              <div class="flex items-center gap-3">
+                ${dashNotifs.length ? `<button type="button" onclick="deleteAllDashboardNotices()" class="px-2.5 py-1 rounded-lg bg-[#DC4545]/10 hover:bg-[#DC4545]/20 text-[#DC4545] font-bold cursor-pointer">Delete All</button>` : ""}
+                <button type="button" onclick="navigateStudent('notifications')" class="text-[#2563EB] font-bold hover:underline cursor-pointer">Bell &amp; All →</button>
               </div>
-            `).join("") : `<div class="py-8 text-center text-[#64748B]">No notifications for ${escapeHtml(verifiedCls)} yet.</div>`}
+            </div>
+            ${dashNotifs.length ? dashNotifs.slice(0, 4).map((n) => `
+              <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex items-start justify-between gap-2">
+                <div onclick="openNotificationExamTarget('${escapeHtml(n.id)}', '${escapeHtml(n.examId || "")}')" class="cursor-pointer flex-1 min-w-0">
+                  <div class="font-bold text-sm">${escapeHtml(n.title)}</div>
+                  <div class="text-[#64748B] mt-0.5">${escapeHtml(n.message)}</div>
+                </div>
+                <button type="button" title="Delete message" onclick="deleteSingleDashboardNotice('${escapeHtml(n.id)}')" class="p-1.5 rounded-lg text-[#DC4545] hover:bg-red-100 dark:hover:bg-red-950/50 shrink-0 cursor-pointer">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+            `).join("") : `<div class="py-8 text-center text-[#64748B]">No notices on Dashboard for ${escapeHtml(verifiedCls)}. Exam reminders appear in the Bell icon.</div>`}
           </div>
 
           <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
@@ -2399,12 +2411,18 @@
       const r = state.results.find((item) => item.id === resultId);
       if (!r) return navigateStudent("results");
       const passed = Number(r.percentage || 0) >= Number(state.settings.passingPercentage || 40);
+      const totalQs = Number(r.totalQuestions ?? 0);
+      const correctQs = Number(r.correctAnswers ?? 0);
+      const wrongQs = Number(r.incorrectAnswers ?? 0);
+      const unansweredQs = r.unansweredQuestions !== undefined
+        ? Number(r.unansweredQuestions)
+        : (totalQs > 0 ? Math.max(0, totalQs - (correctQs + wrongQs)) : 0);
 
       vp.innerHTML = `
         <div class="max-w-3xl mx-auto bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-lg space-y-6 text-xs">
-          <div class="flex items-center justify-between border-b border-[#E2E8F0] dark:border-slate-800 pb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] dark:border-slate-800 pb-4">
             <div>
-              <span class="text-[#2563EB] font-bold uppercase">OFFICIAL EXAMORA SCORECARD</span>
+              <span class="text-[#2563EB] font-bold uppercase">OFFICIAL EXAMORA MARKSHEET</span>
               <h1 class="text-2xl font-extrabold mt-0.5">${escapeHtml(r.examName)}</h1>
             </div>
             <div class="flex gap-2">
@@ -2416,14 +2434,27 @@
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
             <div class="p-3.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900"><div class="text-[#64748B]">Score</div><div class="text-xl font-extrabold mt-0.5">${r.obtainedMarks} / ${r.totalMarks}</div></div>
             <div class="p-3.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900"><div class="text-[#64748B]">Percentage</div><div class="text-xl font-extrabold text-[#2563EB] mt-0.5">${r.percentage}%</div></div>
-            <div class="p-3.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900"><div class="text-[#64748B]">Correct / Wrong</div><div class="text-xl font-extrabold mt-0.5">${r.correctAnswers ?? "-"} / ${r.incorrectAnswers ?? "-"}</div></div>
-            <div class="p-3.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900"><div class="text-[#64748B]">Result Status</div><div class="mt-1">${statusBadge(passed ? "PASS" : "FAIL")}</div></div>
+            <div class="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30"><div class="text-[#16A36A] font-bold">Correct / Wrong</div><div class="text-xl font-extrabold mt-0.5"><span class="text-[#16A36A]">${correctQs}</span> / <span class="text-[#DC4545]">${wrongQs}</span></div></div>
+            <div class="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30"><div class="text-[#B45309] font-bold">Unanswered</div><div class="text-xl font-extrabold text-[#B45309] mt-0.5">${unansweredQs}</div></div>
           </div>
 
-          <div class="p-4 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 space-y-1">
-            <div><strong>Student Name:</strong> ${escapeHtml(getGmailAccountName(state.user, state.profile))}</div>
-            <div><strong>Student ID:</strong> ${escapeHtml(state.profile?.studentId || r.studentId)}</div>
-            <div><strong>Class:</strong> ${escapeHtml(state.profile?.className || "-")}</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900"><div class="text-[#64748B]">Total Questions</div><div class="text-base font-extrabold mt-0.5">${totalQs || "-"}</div></div>
+            <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900"><div class="text-[#64748B]">Correct Answers</div><div class="text-base font-extrabold text-[#16A36A] mt-0.5">${correctQs}</div></div>
+            <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900"><div class="text-[#64748B]">Wrong Answers</div><div class="text-base font-extrabold text-[#DC4545] mt-0.5">${wrongQs}</div></div>
+            <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900"><div class="text-[#64748B]">Result Status</div><div class="mt-1">${statusBadge(passed ? "PASS" : "FAIL")}</div></div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 flex flex-wrap items-end justify-between gap-4">
+            <div class="space-y-1">
+              <div><strong>Student Name:</strong> ${escapeHtml(getGmailAccountName(state.user, state.profile))}</div>
+              <div><strong>Student ID:</strong> ${escapeHtml(state.profile?.studentId || r.studentId)}</div>
+              <div><strong>Class:</strong> ${escapeHtml(state.profile?.className || "-")}</div>
+            </div>
+            <div class="text-right">
+              <div class="cert-script-title text-3xl text-[#101B32] dark:text-blue-300 leading-none">Md Ehtesab</div>
+              <div class="text-[11px] font-bold text-[#64748B] border-t border-slate-300 dark:border-slate-700 pt-1 mt-1">Authorization Signature</div>
+            </div>
           </div>
         </div>
       `;
@@ -2801,6 +2832,19 @@
       renderStudentRoute();
     };
 
+    window.deleteSingleDashboardNotice = (id) => {
+      if (!id) return;
+      state.announcements = (state.announcements || []).filter((a) => a.id !== id);
+      if (state.route === "dashboard" || state.route === "notifications") renderStudentRoute();
+      showToast("Message removed from view.", "info");
+    };
+
+    window.deleteAllDashboardNotices = () => {
+      state.announcements = [];
+      if (state.route === "dashboard" || state.route === "notifications") renderStudentRoute();
+      showToast("All dashboard messages cleared.", "info");
+    };
+
     function renderNotificationsView(vp) {
       const verifiedCls = getVerifiedStudentClass();
       const allNotifs = getCombinedStudentNotifications();
@@ -3069,7 +3113,7 @@
       const grade = r.grade || computeGradeFromPercentage(percentage); // 15. Grade
       const passed = percentage >= Number(state.settings.passingPercentage || 40);
       const resultStatus = r.resultStatus || (passed ? "PASSED" : "FAILED"); // 16. Result Status
-      const authorizedSignatureText = "Authorized Signature • EXAMORA"; // 17. Authorized Signature
+      const authorizedSignatureText = "Md Ehtesab"; // 17. Cursive Authorization Signature
       const uniqueResultId = r.verificationId || `RES-${String(resultId).slice(0, 8).toUpperCase()}`; // 18. Unique Result ID
       const verifyUrl = `${window.location.origin}/Examora/verify.html?resultId=${encodeURIComponent(uniqueResultId)}`;
       const qrUrl = await generateQrDataUrl(JSON.stringify({
@@ -3153,13 +3197,16 @@
       pdf.setTextColor(16, 27, 50);
       pdf.text("Result QR Code", 263, 84, { align: "center" });
 
-      // Signature & Footer with Unique Result ID
+      // Cursive Authorization Signature & Footer with Unique Result ID
       pdf.setDrawColor(229, 154, 35);
       pdf.line(195, 165, 276, 165);
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(9.5);
+      pdf.setFont("times", "italic");
+      pdf.setFontSize(17);
       pdf.setTextColor(16, 27, 50);
-      pdf.text(authorizedSignatureText, 235.5, 172, { align: "center" });
+      pdf.text(authorizedSignatureText, 235.5, 162.5, { align: "center" });
+      pdf.setFont("helvetica", "bold");
+      pdf.setFontSize(8.5);
+      pdf.text("Authorization Signature", 235.5, 172, { align: "center" });
 
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(8.5);
@@ -3230,8 +3277,8 @@
             <div class="flex items-end gap-3">
               ${qrUrl ? `<img src="${qrUrl}" alt="Certificate QR" class="w-14 h-14 border-2 border-[#101B32] rounded-lg p-0.5 bg-white" />` : ""}
               <div class="text-right">
-                ${c.signatureDataUrl ? `<img src="${c.signatureDataUrl}" alt="Signature" class="h-10 ml-auto mb-1 object-contain" />` : `<div class="cert-script-title text-2xl text-[#101B32] leading-none">Examora Authority</div>`}
-                <div class="font-bold border-t border-slate-400 pt-1 text-[11px]">Authorized Signature</div>
+                <div class="cert-script-title text-3xl text-[#101B32] leading-none mb-1">Md Ehtesab</div>
+                <div class="font-bold border-t border-slate-400 pt-1 text-[11px]">Authorization Signature</div>
               </div>
             </div>
           </div>
@@ -3339,23 +3386,16 @@
       if (qrUrl) {
         try { pdf.addImage(qrUrl, "PNG", 238, 138, 28, 28); } catch {}
       }
-      if (c.signatureDataUrl) {
-        try {
-          const fmt = c.signatureDataUrl.includes("image/png") ? "PNG" : "JPEG";
-          pdf.addImage(c.signatureDataUrl, fmt, 182, 144, 42, 15);
-        } catch {}
-      } else {
-        pdf.setFont("times", "italic");
-        pdf.setFontSize(15);
-        pdf.setTextColor(16, 27, 50);
-        pdf.text("Examora Authority", 203, 155, { align: "center" });
-      }
+      pdf.setFont("times", "italic");
+      pdf.setFontSize(17);
+      pdf.setTextColor(16, 27, 50);
+      pdf.text("Md Ehtesab", 203, 156, { align: "center" });
       pdf.setDrawColor(148, 163, 184);
       pdf.line(178, 160, 228, 160);
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9);
       pdf.setTextColor(16, 27, 50);
-      pdf.text("Authorized Signature", 203, 167, { align: "center" });
+      pdf.text("Authorization Signature", 203, 167, { align: "center" });
 
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9.5);
