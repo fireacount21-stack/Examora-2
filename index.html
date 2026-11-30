@@ -547,6 +547,7 @@
     const NAV_ITEMS = [
       { id: "dashboard", label: "Dashboard", icon: "layout-dashboard" },
       { id: "exams", label: "My Exams", icon: "clipboard-list" },
+      { id: "timetable", label: "Exam Timetable", icon: "calendar-days" },
       { id: "results", label: "My Results", icon: "award" },
       { id: "certificates", label: "My Certificates", icon: "badge-check" },
       { id: "achievements", label: "Achievement Center", icon: "trophy" },
@@ -1061,6 +1062,113 @@
       }
     }
 
+
+    function normalizeStudentClass(rawCls) {
+      const clean = String(rawCls || "").trim();
+      if (!clean) return "";
+      const m = clean.match(/^(?:class\s*)?(1[0-2]|[1-9])$/i);
+      if (m) return `Class ${Number(m[1])}`;
+      return clean;
+    }
+
+    function getVerifiedStudentClass() {
+      const cls = normalizeStudentClass(state.profile?.className || "");
+      if (!cls || cls.toLowerCase() === "all") return "";
+      return cls;
+    }
+
+    function parseExamDateTimeMs(dateStr, timeStr) {
+      if (!dateStr) return null;
+      const dClean = String(dateStr).trim();
+      const tClean = String(timeStr || "00:00").trim();
+      const tFormatted = tClean.length === 5 ? `${tClean}:00` : tClean;
+      const dt1 = new Date(`${dClean}T${tFormatted}`).getTime();
+      if (!Number.isNaN(dt1)) return dt1;
+      const dt2 = new Date(`${dClean} ${tClean}`).getTime();
+      return Number.isNaN(dt2) ? null : dt2;
+    }
+
+    function getExamLifecycleState(exam, nowMs = Date.now()) {
+      const rawStatus = String(exam?.status || "Draft");
+      if (rawStatus === "Cancelled") {
+        return { phase: "Cancelled", label: "Cancelled", canStart: false };
+      }
+      if (rawStatus === "Draft") {
+        return { phase: "Draft", label: "Draft", canStart: false };
+      }
+      if (rawStatus === "Paused") {
+        return { phase: "Paused", label: "Paused", canStart: false };
+      }
+      if (rawStatus === "Completed") {
+        return { phase: "Completed", label: "Completed", canStart: false };
+      }
+
+      const startMs = exam?.scheduledStartAtMs ?? parseExamDateTimeMs(exam?.startDate, exam?.startTime);
+      const durationMin = Math.max(1, Number(exam?.durationMinutes || 60));
+      const explicitEndMs = exam?.scheduledEndAtMs ?? parseExamDateTimeMs(exam?.endDate, exam?.endTime);
+      const endMs = explicitEndMs !== null ? explicitEndMs : (startMs !== null ? startMs + durationMin * 60000 : null);
+
+      if (endMs !== null && nowMs >= endMs) {
+        return { phase: "Completed", label: "Completed", canStart: false, startMs, endMs };
+      }
+      if (startMs !== null && nowMs < startMs) {
+        return { phase: "Scheduled", label: "Scheduled", canStart: false, startMs, endMs };
+      }
+      if (startMs !== null && nowMs >= startMs && (endMs === null || nowMs < endMs)) {
+        return { phase: "Active", label: "Active", canStart: true, startMs, endMs };
+      }
+
+      // If no start time is set and Admin explicitly marked Published/Ongoing
+      if (["Published", "Ongoing"].includes(rawStatus)) {
+        return { phase: "Active", label: "Active", canStart: true, startMs, endMs };
+      }
+
+      return { phase: rawStatus, label: rawStatus, canStart: false, startMs, endMs };
+    }
+
+    function getTodayLocalIsoDate() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function buildAutomaticClassExamNotifications(examsList, verifiedClass) {
+      if (!verifiedClass) return [];
+      const seenMap = new Map();
+      (examsList || []).forEach((ex) => {
+        const exCls = normalizeStudentClass(ex.className);
+        if (!exCls || exCls !== verifiedClass) return;
+        const life = getExamLifecycleState(ex, Date.now());
+        if (life.phase === "Draft") return;
+
+        const isCancelled = life.phase === "Cancelled";
+        const scheduleSig = `${ex.startDate || ""}|${ex.startTime || ""}|${ex.endDate || ""}|${ex.endTime || ""}|${life.phase}`;
+        const notifId = `AUTO_EXAM_${ex.id}`;
+        const title = isCancelled
+          ? `EXAM CANCELLED: ${ex.title || "Examination"} (${verifiedClass})`
+          : `EXAM REMINDER • ${ex.subjectName || ex.title || "Exam"} (${verifiedClass})`;
+
+        const message = isCancelled
+          ? `This exam (${ex.title || "Examination"}) for ${verifiedClass} has been cancelled by Admin.`
+          : `Exam Name: ${ex.title || "Examination"} | Subject: ${ex.subjectName || "-"} | Class: ${verifiedClass} | Date: ${ex.startDate || "-"} | Start Time: ${ex.startTime || "-"} | End Time: ${ex.endTime || "-"} | Duration: ${ex.durationMinutes || 60} Minutes | Status: ${life.label}`;
+
+        seenMap.set(notifId, {
+          id: notifId,
+          examId: ex.id,
+          className: verifiedClass,
+          title,
+          message,
+          scheduleSig,
+          status: life.label,
+          isAutomatic: true,
+          isCancelled
+        });
+      });
+      return Array.from(seenMap.values());
+    }
+
     function startAdminSyncedListeners() {
       clearAllListeners();
       const studentClass = (state.profile?.className || "").trim().toLowerCase();
@@ -1096,14 +1204,17 @@
       }, "settings");
 
       safeOnSnapshot(collection(db, "exams"), (snap) => {
+        const verifiedCls = getVerifiedStudentClass();
         state.exams = snap.docs
           .map((d) => ({ id: d.id, ...d.data() }))
           .filter((e) => {
+            if (!verifiedCls) return false;
             if (!e.status || e.status === "Draft") return false;
-            if (!e.className || !studentClass || studentClass === "all") return true;
-            return e.className.trim().toLowerCase() === studentClass || e.className.trim().toLowerCase() === "all";
+            const exCls = normalizeStudentClass(e.className);
+            return Boolean(exCls) && exCls === verifiedCls;
           });
-        if (state.route === "dashboard" || state.route === "exams") renderStudentRoute();
+        updateUnreadNotifBadge();
+        if (["dashboard", "exams", "timetable", "notifications"].includes(state.route)) renderStudentRoute();
       }, "exams");
 
       safeOnSnapshot(collection(db, "questions"), (snap) => {
@@ -1211,9 +1322,21 @@
       }, "certificates");
     }
 
+    function getCombinedStudentNotifications() {
+      const verifiedCls = getVerifiedStudentClass();
+      const autoNotifs = buildAutomaticClassExamNotifications(state.exams || [], verifiedCls);
+      const adminAnns = (state.announcements || []).filter((a) => {
+        if (!a.className || String(a.className).trim().toLowerCase() === "all") return true;
+        return normalizeStudentClass(a.className) === verifiedCls;
+      });
+      return [...autoNotifs, ...adminAnns];
+    }
+
     function updateUnreadNotifBadge() {
-      const unread = state.announcements.filter((a) => !state.readNotifIds.includes(a.id)).length;
-      document.getElementById("unread-notif-count").textContent = unread;
+      const allNotifs = getCombinedStudentNotifications();
+      const unread = allNotifs.filter((a) => !state.readNotifIds.includes(a.id)).length;
+      const el = document.getElementById("unread-notif-count");
+      if (el) el.textContent = unread;
     }
 
     function renderStudentSidebar() {
@@ -1286,6 +1409,7 @@
         case "dashboard": renderStudentDashboard(vp); break;
         case "profile": renderStudentProfile(vp); break;
         case "exams": renderExamCenter(vp); break;
+        case "timetable": renderExamTimetableView(vp); break;
         case "exam-instructions": renderExamInstructions(vp, state.routeParam); break;
         case "live-exam": renderLiveExamInterface(vp); break;
         case "exam-submitted": renderExamSubmittedPage(vp); break;
@@ -1314,124 +1438,119 @@
       const p = state.profile || {};
       const displayName = getGmailAccountName(state.user, p);
       const studentAccountId = p.studentId || state.user?.uid || "---";
-      const classLabel = p.className || "Not Assigned";
+      const rollNo = p.rollNumber || "-";
+      const verifiedCls = getVerifiedStudentClass();
       const avatarSrc = p.photoURL || state.user?.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=2563EB&color=fff`;
+
+      if (!verifiedCls) {
+        vp.innerHTML = `
+          <div class="bg-white dark:bg-[#101B32] border border-amber-300 dark:border-amber-800 rounded-2xl p-6 text-center space-y-3 text-xs">
+            <div class="text-base font-extrabold text-[#DC4545]">Registered Class Not Assigned</div>
+            <p class="text-[#64748B]">Your verified class is missing. Please complete your profile with your assigned class to access class-wise exams and timetables.</p>
+            <button type="button" onclick="openProfileCompletionGate(state.user, state.profile)" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer">Complete Profile</button>
+          </div>
+        `;
+        return;
+      }
+
+      const nowMs = Date.now();
+      const todayIso = getTodayLocalIsoDate();
+      const classExams = (state.exams || []).filter((e) => normalizeStudentClass(e.className) === verifiedCls);
+      const todaysExams = classExams.filter((e) => e.startDate === todayIso && getExamLifecycleState(e, nowMs).phase !== "Cancelled");
+      const upcomingExams = classExams.filter((e) => {
+        const life = getExamLifecycleState(e, nowMs);
+        return life.phase === "Scheduled" && e.startDate !== todayIso;
+      });
+      const completedExams = classExams.filter((e) => getExamLifecycleState(e, nowMs).phase === "Completed");
 
       const metrics = evaluateStudentAchievementMetrics(state.results);
       const unlockedBadges = metrics.badges.filter((b) => b.unlocked);
-      const primaryBadgeName = unlockedBadges.length ? unlockedBadges[unlockedBadges.length - 1].name : "Aspiring Scholar";
-
-      const attemptedCount = state.attempts.filter((a) => a.status === "Submitted").length || state.attempts.length;
-      const passThreshold = Number(state.settings.passingPercentage || 40);
-      const passedCount = state.results.filter((r) => r.published === true && Number(r.percentage || 0) >= passThreshold).length;
-      const overallProgressPct = Math.min(100, metrics.levelProgressPct);
-      const nextLevelTarget = metrics.levelNumber >= 50 ? "Diamond Tier (Level 50+)" : `Level ${metrics.levelNumber + 1}`;
-      const nextLevelProgressPct = metrics.levelNumber >= 50 ? 100 : Math.min(100, Math.round(((metrics.avgPct % 20) / 20) * 100) || 45);
-
-      const statCards = [
-        { label: "Exams Attempted", val: attemptedCount, icon: "activity", color: "text-[#2563EB]", route: "exams" },
-        { label: "Exams Passed", val: passedCount, icon: "check-circle-2", color: "text-[#16A36A]", route: "results" },
-        { label: "Average Percentage", val: `${metrics.avgPct}%`, icon: "trending-up", color: "text-[#2563EB]", route: "performance" },
-        { label: "Current 80% Streak", val: `${metrics.currentStreak80}/30`, icon: "flame", color: "text-[#E59A23]", route: "achievements" },
-        { label: "Next Level Progress", val: `${nextLevelProgressPct}%`, icon: "sparkles", color: "text-indigo-500", route: "achievements" }
-      ];
+      const allNotifs = getCombinedStudentNotifications();
 
       vp.innerHTML = `
-        <!-- Hero Student Identity & Achievement Card -->
-        <div class="bg-gradient-to-r from-[#101B32] via-[#172B59] to-[#1E3A8A] text-white rounded-2xl p-6 shadow-xl border border-blue-400/20 space-y-5">
+        <div class="bg-gradient-to-r from-[#101B32] via-[#172B59] to-[#1E3A8A] text-white rounded-2xl p-5 sm:p-6 shadow-xl border border-blue-400/20 space-y-4">
           <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
             <div class="flex items-center gap-4">
-              <img src="${avatarSrc}" alt="${escapeHtml(displayName)}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-[#E59A23] shadow-md shrink-0" />
+              <img src="${avatarSrc}" alt="${escapeHtml(displayName)}" class="w-16 h-16 rounded-2xl object-cover border-2 border-[#E59A23] shadow-md shrink-0" />
               <div>
                 <div class="inline-flex flex-wrap items-center gap-2 text-xs text-blue-200 font-semibold mb-1">
                   <span class="w-2 h-2 rounded-full bg-[#16A36A] live-dot"></span>
                   <span>ID: <strong class="font-mono text-white">${escapeHtml(studentAccountId)}</strong></span>
                   <span>•</span>
-                  <span>Class: <strong class="text-white">${escapeHtml(classLabel)}</strong></span>
+                  <span>Roll: <strong class="text-white">${escapeHtml(rollNo)}</strong></span>
+                  <span>•</span>
+                  <span>Class: <strong class="px-2 py-0.5 rounded bg-[#2563EB] text-white">${escapeHtml(verifiedCls)}</strong></span>
                 </div>
                 <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight flex flex-wrap items-baseline gap-2">
                   <span>Welcome,</span>
                   <span class="text-blue-300 glow-name">${escapeHtml(displayName)}!</span>
                 </h1>
-                <p class="text-slate-300 text-xs sm:text-sm mt-1">
-                  Level <strong class="text-[#FACC15]">${metrics.levelNumber}</strong> • Rank: <strong class="text-white">${escapeHtml(metrics.rankName)}</strong> • Badge: <strong class="text-emerald-300">${escapeHtml(primaryBadgeName)}</strong>
-                </p>
               </div>
             </div>
 
             <div class="flex flex-wrap gap-2 text-xs">
               <button type="button" onclick="navigateStudent('exams')" class="px-4 py-2.5 rounded-xl bg-white text-[#101B32] font-bold shadow hover:bg-slate-100 cursor-pointer">My Exams</button>
-              <button type="button" onclick="navigateStudent('results')" class="px-4 py-2.5 rounded-xl bg-[#2563EB] text-white font-bold shadow hover:bg-blue-500 cursor-pointer">My Results</button>
-              <button type="button" onclick="navigateStudent('certificates')" class="px-4 py-2.5 rounded-xl bg-[#16A36A] text-white font-bold shadow hover:bg-emerald-600 cursor-pointer">My Certificates</button>
-            </div>
-          </div>
-
-          <!-- Overall & Next Level Progress Bars -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-white/15 text-xs">
-            <div class="space-y-1.5">
-              <div class="flex justify-between font-semibold"><span>Overall Exam &amp; Level 50 Progress</span><span>${overallProgressPct}%</span></div>
-              <div class="w-full h-2.5 rounded-full bg-white/15 overflow-hidden"><div class="h-full bg-[#FACC15]" style="width:${overallProgressPct}%"></div></div>
-            </div>
-            <div class="space-y-1.5">
-              <div class="flex justify-between font-semibold"><span>Next Milestone: ${escapeHtml(nextLevelTarget)}</span><span>${nextLevelProgressPct}%</span></div>
-              <div class="w-full h-2.5 rounded-full bg-white/15 overflow-hidden"><div class="h-full bg-[#38BDF8]" style="width:${nextLevelProgressPct}%"></div></div>
+              <button type="button" onclick="navigateStudent('timetable')" class="px-4 py-2.5 rounded-xl bg-[#2563EB] text-white font-bold shadow hover:bg-blue-500 cursor-pointer">Timetable</button>
+              <button type="button" onclick="navigateStudent('results')" class="px-4 py-2.5 rounded-xl bg-[#16A36A] text-white font-bold shadow hover:bg-emerald-600 cursor-pointer">My Results</button>
             </div>
           </div>
         </div>
 
-        <!-- 5 Key Metrics Grid -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-          ${statCards.map((c) => `
-            <button type="button" onclick="navigateStudent('${c.route}')" class="card-hover text-left bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 shadow-sm hover:border-[#2563EB] cursor-pointer">
-              <div class="p-2 rounded-xl bg-[#F4F7FC] dark:bg-slate-800 ${c.color} w-fit mb-2">
-                <i data-lucide="${c.icon}" class="w-4 h-4"></i>
-              </div>
-              <div class="text-2xl font-extrabold">${c.val}</div>
-              <div class="text-xs text-[#64748B] font-medium mt-0.5">${c.label}</div>
-            </button>
-          `).join("")}
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 text-xs">
+          <button type="button" onclick="navigateStudent('exams')" class="card-hover text-left bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 shadow-sm cursor-pointer">
+            <div class="text-[#64748B]">Today's Exams</div>
+            <div class="text-2xl font-extrabold text-[#2563EB] mt-1">${todaysExams.length}</div>
+          </button>
+          <button type="button" onclick="navigateStudent('exams')" class="card-hover text-left bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 shadow-sm cursor-pointer">
+            <div class="text-[#64748B]">Upcoming Exams</div>
+            <div class="text-2xl font-extrabold text-[#E59A23] mt-1">${upcomingExams.length}</div>
+          </button>
+          <button type="button" onclick="navigateStudent('exams')" class="card-hover text-left bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 shadow-sm cursor-pointer">
+            <div class="text-[#64748B]">Completed Exams</div>
+            <div class="text-2xl font-extrabold text-[#16A36A] mt-1">${completedExams.length}</div>
+          </button>
+          <button type="button" onclick="navigateStudent('results')" class="card-hover text-left bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 shadow-sm cursor-pointer">
+            <div class="text-[#64748B]">Latest Results</div>
+            <div class="text-2xl font-extrabold text-[#101B32] dark:text-white mt-1">${state.results.length}</div>
+          </button>
+          <button type="button" onclick="navigateStudent('certificates')" class="card-hover text-left bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 shadow-sm cursor-pointer">
+            <div class="text-[#64748B]">My Certificates</div>
+            <div class="text-2xl font-extrabold text-[#2563EB] mt-1">${state.certificates.length}</div>
+          </button>
+          <button type="button" onclick="navigateStudent('achievements')" class="card-hover text-left bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 shadow-sm cursor-pointer">
+            <div class="text-[#64748B]">Achievement Center</div>
+            <div class="text-lg font-extrabold text-[#16A36A] mt-1">Lv.${metrics.levelNumber} • ${unlockedBadges.length} Badges</div>
+          </button>
         </div>
 
-        <!-- Recent Results & Recent Certificates -->
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="font-bold text-base">Recent Published Results</h3>
-              <button type="button" onclick="navigateStudent('results')" class="text-xs font-bold text-[#2563EB] hover:underline cursor-pointer">View All →</button>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 text-xs">
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-base">Latest Notifications (${verifiedCls})</h3>
+              <button type="button" onclick="navigateStudent('notifications')" class="text-[#2563EB] font-bold hover:underline cursor-pointer">All Notifications →</button>
             </div>
-            ${state.results.length ? `
-              <div class="space-y-2.5 text-xs">
-                ${state.results.slice(0, 4).map((r) => `
-                  <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 flex items-center justify-between gap-2">
-                    <div>
-                      <div class="font-bold">${escapeHtml(r.examName || "Examination")}</div>
-                      <div class="text-[#64748B]">Score: ${r.obtainedMarks}/${r.totalMarks} (${r.percentage}%) • Grade: ${escapeHtml(r.grade || computeGradeFromPercentage(r.percentage))}</div>
-                    </div>
-                    <button type="button" onclick="navigateStudent('result-details', '${r.id}')" class="px-3 py-1.5 rounded-lg bg-[#16A36A] text-white font-bold cursor-pointer">View</button>
-                  </div>
-                `).join("")}
+            ${allNotifs.length ? allNotifs.slice(0, 4).map((n) => `
+              <div onclick="openNotificationExamTarget('${escapeHtml(n.id)}', '${escapeHtml(n.examId || "")}')" class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 cursor-pointer hover:border-[#2563EB]">
+                <div class="font-bold text-sm">${escapeHtml(n.title)}</div>
+                <div class="text-[#64748B] mt-0.5">${escapeHtml(n.message)}</div>
               </div>
-            ` : `<div class="py-8 text-center text-xs text-[#64748B]">No published results available yet.</div>`}
+            `).join("") : `<div class="py-8 text-center text-[#64748B]">No notifications for ${escapeHtml(verifiedCls)} yet.</div>`}
           </div>
 
-          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="font-bold text-base">Recent Certificates</h3>
-              <button type="button" onclick="navigateStudent('certificates')" class="text-xs font-bold text-[#2563EB] hover:underline cursor-pointer">View All →</button>
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-base">Latest Results &amp; Certificates</h3>
+              <button type="button" onclick="navigateStudent('results')" class="text-[#2563EB] font-bold hover:underline cursor-pointer">View Results →</button>
             </div>
-            ${state.certificates.length ? `
-              <div class="space-y-2.5 text-xs">
-                ${state.certificates.slice(0, 4).map((c) => `
-                  <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 flex items-center justify-between gap-2">
-                    <div>
-                      <div class="font-bold">${escapeHtml(c.certificateTitle || "Certificate of Achievement")}</div>
-                      <div class="text-[#64748B] font-mono">${escapeHtml(c.certificateId || c.id)} • ${escapeHtml(c.status === "Revoked" ? "Revoked" : "Valid")}</div>
-                    </div>
-                    <button type="button" onclick="previewStudentCertificateModal('${c.id}')" class="px-3 py-1.5 rounded-lg bg-[#2563EB] text-white font-bold cursor-pointer">Preview</button>
-                  </div>
-                `).join("")}
+            ${state.results.length ? state.results.slice(0, 3).map((r) => `
+              <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 flex items-center justify-between gap-2">
+                <div>
+                  <div class="font-bold">${escapeHtml(r.examName || "Examination")}</div>
+                  <div class="text-[#64748B]">Score: ${r.obtainedMarks}/${r.totalMarks} (${r.percentage}%)</div>
+                </div>
+                <button type="button" onclick="navigateStudent('result-details', '${r.id}')" class="px-3 py-1.5 rounded-lg bg-[#16A36A] text-white font-bold cursor-pointer">View</button>
               </div>
-            ` : `<div class="py-8 text-center text-xs text-[#64748B]">No certificates issued yet.</div>`}
+            `).join("") : `<div class="py-8 text-center text-[#64748B]">No published results available yet.</div>`}
           </div>
         </div>
       `;
@@ -1506,61 +1625,165 @@
       showToast("Profile photo updated.", "success");
     };
 
+    function renderExamCardItem(exam, nowMs) {
+      const life = getExamLifecycleState(exam, nowMs);
+      const myAttempts = (state.attempts || []).filter((a) => a.examId === exam.id);
+      const maxAttempts = Number(exam.maxAttempts || 1);
+      const submittedCount = myAttempts.filter((a) => a.status === "Submitted").length;
+      const attemptsLeft = Math.max(0, maxAttempts - submittedCount);
+      const inProgress = myAttempts.find((a) => a.status === "Attempting");
+      const publishedResult = (state.results || []).find((r) => r.examId === exam.id);
+
+      let actionBtn = "";
+      if (life.phase === "Cancelled") {
+        actionBtn = `<span class="px-3 py-1.5 rounded-xl bg-[#DC4545]/10 text-[#DC4545] text-xs font-bold">Cancelled</span>`;
+      } else if (life.phase === "Completed") {
+        actionBtn = publishedResult
+          ? `<button type="button" onclick="navigateStudent('result-details', '${publishedResult.id}')" class="px-3.5 py-1.5 rounded-xl bg-[#16A36A] text-white text-xs font-bold cursor-pointer">View Result</button>`
+          : `<span class="text-xs font-semibold text-[#64748B]">Exam Ended${submittedCount > 0 ? " • Submitted" : " • Not Attempted"}</span>`;
+      } else if (life.phase === "Scheduled") {
+        actionBtn = `<span class="px-3 py-1.5 rounded-xl bg-amber-100 text-[#B45309] text-xs font-bold">Scheduled (${escapeHtml(exam.startTime || "")})</span>`;
+      } else if (inProgress && life.canStart) {
+        actionBtn = `<button type="button" onclick="navigateStudent('exam-instructions', '${exam.id}')" class="px-4 py-2 rounded-xl bg-[#E59A23] text-white text-xs font-bold cursor-pointer">Resume Exam</button>`;
+      } else if (life.canStart && attemptsLeft > 0) {
+        actionBtn = `<button type="button" onclick="navigateStudent('exam-instructions', '${exam.id}')" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold cursor-pointer">Start Exam</button>`;
+      } else {
+        actionBtn = `<span class="text-xs font-semibold text-[#64748B]">Attempt Limit Reached</span>`;
+      }
+
+      return `
+        <div class="card-hover bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4 text-xs">
+          <div class="space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded bg-[#2563EB]/10 text-[#2563EB] font-bold">${escapeHtml(normalizeStudentClass(exam.className) || "-")} • ${escapeHtml(exam.subjectName || "General")}</span>
+              ${statusBadge(life.label)}
+            </div>
+            <h3 class="font-extrabold text-base">${escapeHtml(exam.title || "Untitled Exam")}</h3>
+            <div class="grid grid-cols-2 gap-1.5 pt-1 text-[#64748B]">
+              <div>Date: <strong class="text-[#1E293B] dark:text-slate-200">${escapeHtml(exam.startDate || "-")}</strong></div>
+              <div>Duration: <strong class="text-[#1E293B] dark:text-slate-200">${Number(exam.durationMinutes || 60)}m</strong></div>
+              <div>Start: <strong class="text-[#1E293B] dark:text-slate-200">${escapeHtml(exam.startTime || "-")}</strong></div>
+              <div>End: <strong class="text-[#1E293B] dark:text-slate-200">${escapeHtml(exam.endTime || "-")}</strong></div>
+              <div>Total Marks: <strong class="text-[#1E293B] dark:text-slate-200">${Number(exam.totalMarks || 0)}</strong></div>
+              <div>Questions: <strong class="text-[#1E293B] dark:text-slate-200">${exam.questionIds?.length || 0}</strong></div>
+            </div>
+          </div>
+          <div class="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-[#64748B]">${submittedCount > 0 ? "Attempted" : "Not Attempted"} • ${publishedResult ? "Result Ready" : "Result Pending"}</span>
+            ${actionBtn}
+          </div>
+        </div>
+      `;
+    }
+
     function renderExamCenter(vp) {
+      const verifiedCls = getVerifiedStudentClass();
+      if (!verifiedCls) {
+        vp.innerHTML = `
+          <div class="bg-white dark:bg-[#101B32] border border-red-200 rounded-2xl p-8 text-center text-xs space-y-2">
+            <div class="font-extrabold text-base text-[#DC4545]">Class Access Blocked</div>
+            <p class="text-[#64748B]">Your verified class is not set in your profile. Please complete your profile first.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const nowMs = Date.now();
+      const todayIso = getTodayLocalIsoDate();
+      const classExams = (state.exams || []).filter((e) => normalizeStudentClass(e.className) === verifiedCls);
+
+      const todaysList = classExams.filter((e) => e.startDate === todayIso && getExamLifecycleState(e, nowMs).phase !== "Cancelled");
+      const upcomingList = classExams.filter((e) => {
+        const life = getExamLifecycleState(e, nowMs);
+        return life.phase === "Scheduled" && e.startDate !== todayIso;
+      });
+      const completedList = classExams.filter((e) => getExamLifecycleState(e, nowMs).phase === "Completed");
+
       vp.innerHTML = `
-        <div>
-          <h1 class="text-2xl font-extrabold">Exam Center</h1>
-          <p class="text-xs text-[#64748B]">Exams published and scheduled by Admin for Class: <strong>${escapeHtml(state.profile?.className || "All")}</strong></p>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-2xl font-extrabold">My Exams (${escapeHtml(verifiedCls)})</h1>
+            <p class="text-xs text-[#64748B]">Showing Today's Exams, Upcoming Exams, and Completed Exams exclusively for <strong>${escapeHtml(verifiedCls)}</strong>.</p>
+          </div>
+          <button type="button" onclick="navigateStudent('timetable')" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold cursor-pointer">View Timetable</button>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          ${state.exams.length ? state.exams.map((exam) => {
-            const myAttempts = state.attempts.filter((a) => a.examId === exam.id);
-            const maxAttempts = Number(exam.maxAttempts || 1);
-            const attemptsLeft = Math.max(0, maxAttempts - myAttempts.filter((a) => a.status === "Submitted").length);
-            const inProgress = myAttempts.find((a) => a.status === "Attempting");
-            const publishedResult = state.results.find((r) => r.examId === exam.id);
+        <div class="space-y-3">
+          <h2 class="text-base font-extrabold text-[#2563EB]">A. Today's Exams (${todaysList.length})</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${todaysList.length ? todaysList.map((ex) => renderExamCardItem(ex, nowMs)).join("") : `<div class="col-span-full bg-white dark:bg-[#101B32] border rounded-2xl p-6 text-center text-xs text-[#64748B]">No exams scheduled today for ${escapeHtml(verifiedCls)}.</div>`}
+          </div>
+        </div>
 
-            let actionBtn = "";
-            if (exam.status === "Cancelled") {
-              actionBtn = `<span class="px-3 py-2 rounded-xl bg-[#DC4545]/10 text-[#DC4545] text-xs font-bold">Cancelled by Admin</span>`;
-            } else if (exam.status === "Paused") {
-              actionBtn = `<span class="px-3 py-2 rounded-xl bg-[#E59A23]/10 text-[#E59A23] text-xs font-bold">Paused by Admin</span>`;
-            } else if (exam.status === "Scheduled") {
-              actionBtn = `<span class="px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-[#64748B]">Starts: ${escapeHtml(exam.startDate || "Soon")}</span>`;
-            } else if (inProgress) {
-              actionBtn = `<button type="button" onclick="navigateStudent('exam-instructions', '${exam.id}')" class="px-4 py-2 rounded-xl bg-[#E59A23] text-white text-xs font-bold cursor-pointer">Resume Attempt</button>`;
-            } else if ((exam.status === "Published" || exam.status === "Ongoing") && attemptsLeft > 0) {
-              actionBtn = `<button type="button" onclick="navigateStudent('exam-instructions', '${exam.id}')" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold cursor-pointer">Start Exam</button>`;
-            } else if (publishedResult) {
-              actionBtn = `<button type="button" onclick="navigateStudent('result-details', '${publishedResult.id}')" class="px-4 py-2 rounded-xl bg-[#16A36A] text-white text-xs font-bold cursor-pointer">View Result</button>`;
-            } else {
-              actionBtn = `<span class="text-xs font-semibold text-[#64748B]">Completed / No Attempts Left</span>`;
-            }
+        <div class="space-y-3">
+          <h2 class="text-base font-extrabold text-[#E59A23]">B. Upcoming Exams (${upcomingList.length})</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${upcomingList.length ? upcomingList.map((ex) => renderExamCardItem(ex, nowMs)).join("") : `<div class="col-span-full bg-white dark:bg-[#101B32] border rounded-2xl p-6 text-center text-xs text-[#64748B]">No upcoming exams for ${escapeHtml(verifiedCls)}.</div>`}
+          </div>
+        </div>
 
-            return `
-              <div class="card-hover bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
-                <div class="space-y-2">
-                  <div class="flex items-center justify-between">
-                    <span class="text-[11px] font-bold text-[#2563EB] uppercase">${escapeHtml(exam.subjectName || "General")}</span>
-                    ${statusBadge(exam.status)}
-                  </div>
-                  <h3 class="font-extrabold text-base">${escapeHtml(exam.title)}</h3>
-                  <p class="text-xs text-[#64748B] line-clamp-2">${escapeHtml(exam.description || "Official EXAMORA online assessment.")}</p>
-                  <div class="grid grid-cols-2 gap-2 pt-2 text-xs text-[#64748B]">
-                    <div><strong class="text-[#1E293B] dark:text-slate-200">${exam.questionIds?.length || 0}</strong> Questions</div>
-                    <div><strong class="text-[#1E293B] dark:text-slate-200">${exam.totalMarks || 0}</strong> Total Marks</div>
-                    <div><strong class="text-[#1E293B] dark:text-slate-200">${exam.durationMinutes || 60}m</strong> Duration</div>
-                    <div>Attempts: <strong>${myAttempts.length}/${maxAttempts}</strong></div>
-                  </div>
-                </div>
-                <div class="pt-3 border-t border-[#E2E8F0] dark:border-slate-800 flex items-center justify-between">
-                  <span class="text-[11px] text-[#64748B]">Neg: -${exam.negativeMarking || 0}</span>
-                  ${actionBtn}
-                </div>
-              </div>
-            `;
-          }).join("") : `<div class="col-span-full bg-white dark:bg-[#101B32] border rounded-2xl p-10 text-center text-xs text-[#64748B]">No published exams available right now.</div>`}
+        <div class="space-y-3">
+          <h2 class="text-base font-extrabold text-[#16A36A]">C. Completed Exams (${completedList.length})</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${completedList.length ? completedList.map((ex) => renderExamCardItem(ex, nowMs)).join("") : `<div class="col-span-full bg-white dark:bg-[#101B32] border rounded-2xl p-6 text-center text-xs text-[#64748B]">No completed exams yet for ${escapeHtml(verifiedCls)}.</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderExamTimetableView(vp) {
+      const verifiedCls = getVerifiedStudentClass();
+      if (!verifiedCls) {
+        vp.innerHTML = `<div class="bg-white dark:bg-[#101B32] border rounded-2xl p-8 text-center text-xs text-[#DC4545] font-bold">Registered Class missing. Please complete your profile.</div>`;
+        return;
+      }
+
+      const nowMs = Date.now();
+      const todayIso = getTodayLocalIsoDate();
+      const list = (state.exams || []).filter((e) => normalizeStudentClass(e.className) === verifiedCls);
+
+      vp.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-2xl font-extrabold">Exam Timetable (${escapeHtml(verifiedCls)})</h1>
+            <p class="text-xs text-[#64748B]">Complete schedule for ${escapeHtml(verifiedCls)}. Today's exams are highlighted.</p>
+          </div>
+          <button type="button" onclick="navigateStudent('exams')" class="px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer">← Back to My Exams</button>
+        </div>
+
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b dark:border-slate-800 text-[#64748B] uppercase">
+                <th class="py-3 px-3">Exam Name</th>
+                <th class="py-3 px-3">Subject</th>
+                <th class="py-3 px-3">Exam Date</th>
+                <th class="py-3 px-3">Start Time</th>
+                <th class="py-3 px-3">End Time</th>
+                <th class="py-3 px-3">Duration</th>
+                <th class="py-3 px-3">Total Marks</th>
+                <th class="py-3 px-3">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y dark:divide-slate-800">
+              ${list.length ? list.map((ex) => {
+                const life = getExamLifecycleState(ex, nowMs);
+                const isToday = ex.startDate === todayIso && life.phase !== "Cancelled";
+                return `
+                  <tr class="${isToday ? "bg-blue-50/80 dark:bg-blue-950/30 font-semibold" : ""}">
+                    <td class="py-3 px-3 font-bold">${escapeHtml(ex.title || "-")} ${isToday ? `<span class="ml-1.5 px-2 py-0.5 rounded-full bg-[#2563EB] text-white text-[10px]">TODAY</span>` : ""}</td>
+                    <td class="py-3 px-3">${escapeHtml(ex.subjectName || "-")}</td>
+                    <td class="py-3 px-3 font-mono">${escapeHtml(ex.startDate || "-")}</td>
+                    <td class="py-3 px-3 font-mono">${escapeHtml(ex.startTime || "-")}</td>
+                    <td class="py-3 px-3 font-mono">${escapeHtml(ex.endTime || "-")}</td>
+                    <td class="py-3 px-3">${Number(ex.durationMinutes || 60)} mins</td>
+                    <td class="py-3 px-3 font-bold">${Number(ex.totalMarks || 0)}</td>
+                    <td class="py-3 px-3">${statusBadge(life.label)}</td>
+                  </tr>
+                `;
+              }).join("") : `<tr><td colspan="8" class="py-8 text-center text-[#64748B]">No timetable entries available for ${escapeHtml(verifiedCls)}.</td></tr>`}
+            </tbody>
+          </table>
         </div>
       `;
     }
@@ -1609,9 +1832,17 @@
     }
 
     window.startOrResumeExamAttempt = async (examId) => {
-      const exam = state.exams.find((e) => e.id === examId);
-      if (!exam || !["Published", "Ongoing"].includes(exam.status)) {
-        return showToast("This exam is not currently open.", "danger");
+      const verifiedCls = getVerifiedStudentClass();
+      if (!verifiedCls) {
+        return showToast("Class access denied: Registered Class missing in profile.", "danger");
+      }
+      const exam = (state.exams || []).find((e) => e.id === examId && normalizeStudentClass(e.className) === verifiedCls);
+      if (!exam) {
+        return showToast("This exam does not belong to your registered class.", "danger");
+      }
+      const life = getExamLifecycleState(exam, Date.now());
+      if (!life.canStart || life.phase === "Cancelled" || life.phase === "Completed" || life.phase === "Scheduled") {
+        return showToast(`Exam cannot be started right now (Status: ${life.label}).`, "danger");
       }
 
       let attempt = state.attempts.find((a) => a.examId === examId && a.status === "Attempting");
@@ -1677,10 +1908,12 @@
 
       if (state.timerInterval) clearInterval(state.timerInterval);
       state.timerInterval = setInterval(() => {
-        state.remainingSeconds--;
+        const nowTick = Date.now();
+        const endCapRemaining = life.endMs ? Math.max(0, Math.floor((life.endMs - nowTick) / 1000)) : state.remainingSeconds - 1;
+        state.remainingSeconds = Math.min(Math.max(0, state.remainingSeconds - 1), endCapRemaining);
         const timerEl = document.getElementById("live-exam-timer");
         if (timerEl) timerEl.textContent = formatSeconds(state.remainingSeconds);
-        if (state.remainingSeconds <= 0) {
+        if (state.remainingSeconds <= 0 || (life.endMs && nowTick >= life.endMs)) {
           clearInterval(state.timerInterval);
           finalizeExamSubmission(true);
         }
@@ -2288,28 +2521,69 @@
       `;
     }
 
+    window.openNotificationExamTarget = (notifId, examId) => {
+      window.markNotifRead(notifId);
+      if (examId) {
+        const ex = (state.exams || []).find((e) => e.id === examId);
+        if (ex) {
+          const life = getExamLifecycleState(ex, Date.now());
+          openModal(
+            `Exam Notification • ${escapeHtml(ex.title || "Exam")}`,
+            `<div class="space-y-2 text-xs">
+              <div><strong>Class:</strong> ${escapeHtml(normalizeStudentClass(ex.className) || "-")}</div>
+              <div><strong>Subject:</strong> ${escapeHtml(ex.subjectName || "-")}</div>
+              <div><strong>Date:</strong> ${escapeHtml(ex.startDate || "-")}</div>
+              <div><strong>Time Window:</strong> ${escapeHtml(ex.startTime || "-")} to ${escapeHtml(ex.endTime || "-")}</div>
+              <div><strong>Duration:</strong> ${Number(ex.durationMinutes || 60)} Minutes • <strong>Marks:</strong> ${Number(ex.totalMarks || 0)}</div>
+              <div><strong>Status:</strong> ${escapeHtml(life.label)}</div>
+            </div>`,
+            `<button type="button" onclick="closeModal(); navigateStudent('exams')" class="px-4 py-2 rounded-lg bg-[#2563EB] text-white text-xs font-bold cursor-pointer">Open My Exams</button>`
+          );
+          return;
+        }
+      }
+      navigateStudent("exams");
+    };
+
+    window.toggleNotifReadStatus = (id) => {
+      const idx = state.readNotifIds.indexOf(id);
+      if (idx === -1) state.readNotifIds.push(id);
+      else state.readNotifIds.splice(idx, 1);
+      localStorage.setItem("examora_read_notifs", JSON.stringify(state.readNotifIds));
+      updateUnreadNotifBadge();
+      renderStudentRoute();
+    };
+
     function renderNotificationsView(vp) {
+      const verifiedCls = getVerifiedStudentClass();
+      const allNotifs = getCombinedStudentNotifications();
+
       vp.innerHTML = `
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 class="text-2xl font-extrabold">Notifications &amp; Announcements</h1>
-            <p class="text-xs text-[#64748B]">Official notices published by EXAMORA Administration.</p>
+            <h1 class="text-2xl font-extrabold">Notifications &amp; Exam Reminders (${escapeHtml(verifiedCls || "Class")})</h1>
+            <p class="text-xs text-[#64748B]">Automatic schedule reminders &amp; updates for your registered class only.</p>
           </div>
           <button type="button" onclick="markAllNotifsRead()" class="px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer">Mark All as Read</button>
         </div>
         <div class="space-y-3">
-          ${state.announcements.length ? state.announcements.map((a) => {
+          ${allNotifs.length ? allNotifs.map((a) => {
             const isRead = state.readNotifIds.includes(a.id);
             return `
-              <div onclick="markNotifRead('${a.id}')" class="bg-white dark:bg-[#101B32] border ${isRead ? "border-[#E2E8F0] dark:border-slate-800" : "border-[#2563EB]"} rounded-2xl p-5 shadow-sm cursor-pointer">
-                <div class="flex items-center justify-between">
-                  <h3 class="font-bold text-sm">${escapeHtml(a.title)}</h3>
-                  ${!isRead ? `<span class="px-2 py-0.5 rounded bg-[#2563EB] text-white text-[10px] font-bold">NEW</span>` : ""}
+              <div class="bg-white dark:bg-[#101B32] border ${isRead ? "border-[#E2E8F0] dark:border-slate-800" : "border-[#2563EB]"} rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                <div onclick="openNotificationExamTarget('${escapeHtml(a.id)}', '${escapeHtml(a.examId || "")}')" class="cursor-pointer space-y-1 flex-1">
+                  <div class="flex items-center gap-2">
+                    <h3 class="font-bold text-sm">${escapeHtml(a.title)}</h3>
+                    ${!isRead ? `<span class="px-2 py-0.5 rounded bg-[#2563EB] text-white text-[10px] font-bold">UNREAD</span>` : `<span class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[#64748B] text-[10px] font-bold">READ</span>`}
+                  </div>
+                  <p class="text-[#64748B]">${escapeHtml(a.message)}</p>
                 </div>
-                <p class="text-xs text-[#64748B] mt-1.5">${escapeHtml(a.message)}</p>
+                <button type="button" onclick="toggleNotifReadStatus('${escapeHtml(a.id)}')" class="px-3 py-1.5 rounded-lg border font-bold shrink-0 cursor-pointer">
+                  ${isRead ? "Mark Unread" : "Mark Read"}
+                </button>
               </div>
             `;
-          }).join("") : `<div class="bg-white dark:bg-[#101B32] border rounded-2xl p-10 text-center text-xs text-[#64748B]">No notifications available.</div>`}
+          }).join("") : `<div class="bg-white dark:bg-[#101B32] border rounded-2xl p-10 text-center text-xs text-[#64748B]">No notifications for ${escapeHtml(verifiedCls || "your class")} yet.</div>`}
         </div>
       `;
     }
