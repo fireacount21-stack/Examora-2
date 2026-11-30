@@ -160,41 +160,14 @@
         </div>
       </div>
 
-      <!-- Auth Tabs -->
-      <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 mb-5 text-xs font-bold">
-        <button type="button" id="tab-login" onclick="switchAuthMode('login')" class="py-2 rounded-lg bg-white dark:bg-[#101B32] text-[#2563EB] shadow-sm transition">Student Login</button>
-        <button type="button" id="tab-register" onclick="switchAuthMode('register')" class="py-2 rounded-lg text-[#64748B] hover:text-[#1E293B] dark:hover:text-white transition">New Registration</button>
-      </div>
-
       <!-- Error / Status Box -->
       <div id="auth-alert" class="hidden mb-4 p-3.5 rounded-xl border text-xs"></div>
 
-      <!-- LOGIN FORM -->
-      <form id="login-form" onsubmit="handleStudentLogin(event)" class="space-y-4 text-xs">
-        <div>
-          <label class="font-bold">Email Address *</label>
-          <input id="login-email" type="email" required placeholder="student@example.com" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 focus:outline-none focus:border-[#2563EB]" />
-        </div>
-        <div>
-          <div class="flex justify-between">
-            <label class="font-bold">Password *</label>
-            <button type="button" onclick="switchAuthMode('forgot')" class="text-[#2563EB] font-semibold hover:underline">Forgot Password?</button>
-          </div>
-          <input id="login-password" type="password" required placeholder="••••••••" class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700 focus:outline-none focus:border-[#2563EB]" />
-        </div>
-        <button id="login-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-sm shadow-lg shadow-blue-600/25 transition cursor-pointer">
-          Sign In to Student Portal
-        </button>
-
-        <div class="relative flex py-1 items-center">
-          <div class="flex-grow border-t border-[#E2E8F0] dark:border-slate-800"></div>
-          <span class="flex-shrink mx-3 text-[11px] text-[#64748B]">OR</span>
-          <div class="flex-grow border-t border-[#E2E8F0] dark:border-slate-800"></div>
-        </div>
-
+      <div class="space-y-4 text-center">
+        <p class="text-xs text-[#64748B]">Click below to sign in with your Google account. No email or password needed.</p>
         <div id="google-student-wrap">
-          <button id="google-signin-btn" type="button" onclick="handleStudentGoogleLogin()" class="w-full py-3 rounded-xl border border-[#E2E8F0] dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 font-bold text-xs flex items-center justify-center gap-2.5 transition cursor-pointer shadow-sm">
-            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
+          <button id="google-signin-btn" type="button" onclick="handleStudentGoogleLogin()" class="w-full py-3.5 px-4 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-sm shadow-lg shadow-blue-600/25 flex items-center justify-center gap-3 transition cursor-pointer">
+            <svg class="w-5 h-5 bg-white rounded-full p-0.5 shrink-0" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
               <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
               <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
@@ -203,63 +176,7 @@
             <span id="google-btn-text">Continue with Google</span>
           </button>
         </div>
-      </form>
-
-      <!-- REGISTRATION FORM -->
-      <form id="register-form" onsubmit="handleStudentRegister(event)" class="hidden space-y-3 text-xs">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="font-bold">Full Name *</label>
-            <input id="reg-name" required placeholder="Your full name" class="w-full mt-1 px-3 py-2 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700" />
-          </div>
-          <div>
-            <label class="font-bold">Mobile Number *</label>
-            <input id="reg-phone" type="tel" required placeholder="+91 9876543210" class="w-full mt-1 px-3 py-2 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700" />
-          </div>
-        </div>
-        <div>
-          <label class="font-bold">Email Address *</label>
-          <input id="reg-email" type="email" required placeholder="student@example.com" class="w-full mt-1 px-3 py-2 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700" />
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="font-bold">Class / Grade *</label>
-            <input id="reg-class" required placeholder="e.g., Class 12" class="w-full mt-1 px-3 py-2 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700" />
-          </div>
-          <div>
-            <label class="font-bold">Student ID (Optional)</label>
-            <input id="reg-stuid" placeholder="Assigned by Admin" class="w-full mt-1 px-3 py-2 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700" />
-          </div>
-        </div>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="font-bold">Password (min 6 chars) *</label>
-            <input id="reg-pass" type="password" minlength="6" required class="w-full mt-1 px-3 py-2 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700" />
-          </div>
-          <div>
-            <label class="font-bold">Confirm Password *</label>
-            <input id="reg-confirm" type="password" minlength="6" required class="w-full mt-1 px-3 py-2 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700" />
-          </div>
-        </div>
-        <label class="flex items-center gap-2 pt-1 cursor-pointer">
-          <input id="reg-terms" type="checkbox" required />
-          <span>I accept the EXAMORA Academic Integrity &amp; Terms of Use.</span>
-        </label>
-        <button id="reg-submit-btn" type="submit" class="w-full py-3 rounded-xl bg-[#16A36A] hover:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-600/25 transition cursor-pointer">
-          Create Student Account
-        </button>
-      </form>
-
-      <!-- FORGOT PASSWORD FORM -->
-      <form id="forgot-form" onsubmit="handleForgotPassword(event)" class="hidden space-y-4 text-xs">
-        <p class="text-[#64748B]">Enter your registered student email address to receive a password reset link.</p>
-        <div>
-          <label class="font-bold">Email Address *</label>
-          <input id="forgot-email" type="email" required class="w-full mt-1 px-3.5 py-2.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-700" />
-        </div>
-        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer">Send Reset Link</button>
-        <button type="button" onclick="switchAuthMode('login')" class="w-full py-2 text-[#64748B] font-semibold cursor-pointer">← Back to Login</button>
-      </form>
+      </div>
     </div>
   </section>
 
@@ -444,15 +361,10 @@
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
     import {
       getAuth,
-      signInWithEmailAndPassword,
-      createUserWithEmailAndPassword,
       GoogleAuthProvider,
       signInWithPopup,
       signInWithRedirect,
       getRedirectResult,
-      sendPasswordResetEmail,
-      sendEmailVerification,
-      updatePassword,
       signOut,
       onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
@@ -587,153 +499,6 @@
       if (sideNameEl) sideNameEl.textContent = name;
     }
 
-    window.switchAuthMode = (mode) => {
-      const alertBox = document.getElementById("auth-alert");
-      if (alertBox) alertBox.classList.add("hidden");
-      document.getElementById("login-form").classList.toggle("hidden", mode !== "login");
-      document.getElementById("register-form").classList.toggle("hidden", mode !== "register");
-      document.getElementById("forgot-form").classList.toggle("hidden", mode !== "forgot");
-
-      const tabLogin = document.getElementById("tab-login");
-      const tabReg = document.getElementById("tab-register");
-      if (mode === "login") {
-        tabLogin.className = "py-2 rounded-lg bg-white dark:bg-[#101B32] text-[#2563EB] shadow-sm transition";
-        tabReg.className = "py-2 rounded-lg text-[#64748B] transition";
-      } else if (mode === "register") {
-        tabReg.className = "py-2 rounded-lg bg-white dark:bg-[#101B32] text-[#2563EB] shadow-sm transition";
-        tabLogin.className = "py-2 rounded-lg text-[#64748B] transition";
-      }
-    };
-
-    function showAuthAlert(msg, type = "danger") {
-      const box = document.getElementById("auth-alert");
-      box.className = `mb-4 p-3.5 rounded-xl border text-xs font-medium ${
-        type === "success"
-          ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-[#16A36A]"
-          : "bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-[#DC4545]"
-      }`;
-      box.textContent = msg;
-      box.classList.remove("hidden");
-    }
-
-    window.handleStudentLogin = async (e) => {
-      e.preventDefault();
-      const email = document.getElementById("login-email").value.trim().toLowerCase();
-      const password = document.getElementById("login-password").value;
-      const btn = document.getElementById("login-submit-btn");
-      btn.disabled = true;
-      btn.textContent = "Signing in...";
-      try {
-        await signInWithEmailAndPassword(auth, email, password);
-      } catch (err) {
-        btn.disabled = false;
-        btn.textContent = "Sign In to Student Portal";
-        showAuthAlert(mapAuthError(err.code, err.message));
-      }
-    };
-
-    window.handleStudentGoogleLogin = async () => {
-      const gBtn = document.getElementById("google-signin-btn");
-      const gTxt = document.getElementById("google-btn-text");
-      gBtn.disabled = true;
-      gTxt.textContent = "Opening Google Sign-In...";
-      try {
-        const provider = new GoogleAuthProvider();
-        provider.setCustomParameters({ prompt: "select_account" });
-        await signInWithPopup(auth, provider);
-      } catch (err) {
-        if (err.code === "auth/popup-blocked" || err.code === "auth/operation-not-supported-in-this-environment") {
-          try {
-            const provider = new GoogleAuthProvider();
-            await signInWithRedirect(auth, provider);
-            return;
-          } catch (redirErr) {
-            gBtn.disabled = false;
-            gTxt.textContent = "Continue with Google";
-            showAuthAlert(mapAuthError(redirErr.code, redirErr.message));
-            return;
-          }
-        }
-        gBtn.disabled = false;
-        gTxt.textContent = "Continue with Google";
-        showAuthAlert(mapAuthError(err.code, err.message));
-      }
-    };
-
-    getRedirectResult(auth).catch((err) => {
-      if (err?.message) showAuthAlert(mapAuthError(err.code, err.message));
-    });
-
-    window.handleStudentRegister = async (e) => {
-      e.preventDefault();
-      const name = document.getElementById("reg-name").value.trim();
-      const phone = document.getElementById("reg-phone").value.trim();
-      const email = document.getElementById("reg-email").value.trim().toLowerCase();
-      const className = document.getElementById("reg-class").value.trim();
-      const assignedId = document.getElementById("reg-stuid").value.trim();
-      const pass = document.getElementById("reg-pass").value;
-      const confirm = document.getElementById("reg-confirm").value;
-
-      if (pass !== confirm) {
-        return showAuthAlert("Passwords do not match.");
-      }
-
-      const btn = document.getElementById("reg-submit-btn");
-      btn.disabled = true;
-      btn.textContent = "Creating Account...";
-      try {
-        const cred = await createUserWithEmailAndPassword(auth, email, pass);
-        const generatedStudentId = assignedId || "STU-" + Date.now().toString().slice(-6);
-
-        const baseProfileDoc = {
-          uid: cred.user.uid,
-          name,
-          fullName: name,
-          email,
-          phone,
-          className,
-          studentId: generatedStudentId,
-          rollNumber: "",
-          role: "STUDENT",
-          status: "Active",
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
-        };
-        try {
-          await setDoc(doc(db, "users", cred.user.uid), baseProfileDoc);
-        } catch (writeErr) {
-          try {
-            await setDoc(doc(db, "users", cred.user.uid), { ...baseProfileDoc, status: "Pending" });
-          } catch (retryErr) {
-            const isPerm = retryErr?.code === "permission-denied" || writeErr?.code === "permission-denied";
-            showAuthAlert(
-              isPerm
-                ? "Insufficient permission to save student profile in Firestore. Please check Firestore security rules for users/{userId}."
-                : (retryErr?.message || writeErr?.message || "Failed to create student profile.")
-            );
-          }
-        }
-
-        try { await sendEmailVerification(cred.user); } catch {}
-        showToast("Student account created!", "success");
-      } catch (err) {
-        btn.disabled = false;
-        btn.textContent = "Create Student Account";
-        showAuthAlert(mapAuthError(err.code, err.message));
-      }
-    };
-
-    window.handleForgotPassword = async (e) => {
-      e.preventDefault();
-      const email = document.getElementById("forgot-email").value.trim();
-      try {
-        await sendPasswordResetEmail(auth, email);
-        showAuthAlert("Password reset link sent to your email.", "success");
-      } catch (err) {
-        showAuthAlert(mapAuthError(err.code, err.message));
-      }
-    };
-
     window.handleStudentLogout = async () => {
       clearAllListeners();
       if (state.timerInterval) clearInterval(state.timerInterval);
@@ -744,11 +509,6 @@
       const gTxt = document.getElementById("google-btn-text");
       if (gBtn) gBtn.disabled = false;
       if (gTxt) gTxt.textContent = "Continue with Google";
-      const lBtn = document.getElementById("login-submit-btn");
-      if (lBtn) {
-        lBtn.disabled = false;
-        lBtn.textContent = "Sign In to Student Portal";
-      }
       showScreen("auth");
       showToast("Logged out safely.", "info");
     };
@@ -2716,27 +2476,15 @@
         <div class="max-w-2xl space-y-5">
           <div>
             <h1 class="text-2xl font-extrabold">Student Account Settings</h1>
-            <p class="text-xs text-[#64748B]">Manage your password and display preferences.</p>
+            <p class="text-xs text-[#64748B]">Signed in with your Google account.</p>
           </div>
-          <form onsubmit="changeStudentPassword(event)" class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-6 space-y-4 text-xs">
-            <h3 class="font-bold text-sm">Change Password</h3>
-            <div><label class="font-bold">New Password (min 6 characters)</label><input id="new-pass" type="password" minlength="6" required class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#2563EB] text-white font-bold cursor-pointer">Update Password</button>
-          </form>
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-6 space-y-2 text-xs">
+            <h3 class="font-bold text-sm">Google Account Login</h3>
+            <p class="text-[#64748B]">Your account uses Google Sign-In, so no separate portal password is required.</p>
+          </div>
         </div>
       `;
     }
-
-    window.changeStudentPassword = async (e) => {
-      e.preventDefault();
-      const newPass = document.getElementById("new-pass").value;
-      try {
-        await updatePassword(auth.currentUser, newPass);
-        showToast("Password updated successfully.", "success");
-      } catch (err) {
-        showToast(err.message || "Please re-login before changing password.", "danger");
-      }
-    };
 
     function formatSeconds(sec) {
       const s = Math.max(0, sec);
