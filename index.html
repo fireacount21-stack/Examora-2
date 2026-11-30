@@ -437,6 +437,8 @@
       materials: [],
       announcements: [],
       certificates: [],
+      topperLeaderboards: [],
+      isSubmittingExam: false,
       bookmarks: [],
       readNotifIds: JSON.parse(localStorage.getItem("examora_read_notifs") || "[]"),
       activeExam: null,
@@ -461,6 +463,7 @@
       { id: "exams", label: "My Exams", icon: "clipboard-list" },
       { id: "timetable", label: "Exam Timetable", icon: "calendar-days" },
       { id: "results", label: "My Results", icon: "award" },
+      { id: "topper-list", label: "Topper List", icon: "crown" },
       { id: "certificates", label: "My Certificates", icon: "badge-check" },
       { id: "achievements", label: "Achievement Center", icon: "trophy" },
       { id: "badges", label: "My Badges", icon: "medal" },
@@ -1128,6 +1131,18 @@
         checkAndTriggerFirstLoginCertificateCelebration(state.certificates);
         if (state.route === "certificates" || state.route === "achievements") renderStudentRoute();
       }, "certificates");
+
+      safeOnSnapshot(collection(db, "topper_leaderboards"), (snap) => {
+        const verifiedCls = getVerifiedStudentClass();
+        state.topperLeaderboards = snap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .filter((lb) => {
+            if (!verifiedCls) return false;
+            const lbCls = normalizeStudentClass(lb.className || lb.classId || "");
+            return Boolean(lbCls) && lbCls === verifiedCls;
+          });
+        if (state.route === "topper-list") renderStudentRoute();
+      }, "topper_leaderboards");
     }
 
     function getCombinedStudentNotifications() {
@@ -1223,6 +1238,7 @@
         case "exam-submitted": renderExamSubmittedPage(vp); break;
         case "results": renderMyResults(vp); break;
         case "result-details": renderResultDetails(vp, state.routeParam); break;
+        case "topper-list": renderTopperListPage(vp); break;
         case "practice": renderPracticeQuestions(vp); break;
         case "subjects": renderSubjectsView(vp); break;
         case "materials": renderStudyMaterialsView(vp); break;
@@ -1920,75 +1936,121 @@
     };
 
     window.finalizeExamSubmission = async (autoSubmitted = false) => {
+      if (state.isSubmittingExam) return;
       if (state.timerInterval) clearInterval(state.timerInterval);
       const exam = state.activeExam;
       const attemptId = state.activeAttemptId;
       if (!exam || !attemptId) return;
 
-      await updateDoc(doc(db, "exam_attempts", attemptId), {
-        answers: state.answers,
-        status: "Submitted",
-        autoSubmitted,
-        submittedAt: serverTimestamp()
-      });
-
-      let obtainedMarks = 0;
-      let correctCount = 0;
-      let incorrectCount = 0;
-      let unansweredCount = 0;
-
-      for (const q of state.activeQuestions) {
-        const studentAns = state.answers[q.id];
-        if (!studentAns || (Array.isArray(studentAns) && studentAns.length === 0)) {
-          unansweredCount++;
-          continue;
+      state.isSubmittingExam = true;
+      try {
+        // Guard against duplicate submission if attempt was already submitted
+        const existingAttemptSnap = await getDoc(doc(db, "exam_attempts", attemptId));
+        if (existingAttemptSnap.exists() && existingAttemptSnap.data().status === "Submitted") {
+          state.activeExam = null;
+          state.activeAttemptId = null;
+          navigateStudent("exam-submitted");
+          return;
         }
-        const qSnap = await getDoc(doc(db, "questions", q.id));
-        const realKey = qSnap.exists() ? qSnap.data().correctAnswer : null;
-        const normalizedStudent = Array.isArray(studentAns) ? studentAns.sort().join(",") : String(studentAns).trim().toLowerCase();
-        const normalizedKey = String(realKey || "").trim().toLowerCase();
 
-        if (normalizedKey && normalizedStudent === normalizedKey) {
-          obtainedMarks += Number(q.marks || 1);
-          correctCount++;
-        } else {
-          obtainedMarks -= Number(q.negativeMarks || 0);
-          incorrectCount++;
+        await updateDoc(doc(db, "exam_attempts", attemptId), {
+          answers: state.answers,
+          status: "Submitted",
+          attendanceStatus: "PRESENT",
+          autoSubmitted,
+          submittedAt: serverTimestamp()
+        });
+
+        let rawObtainedMarks = 0;
+        let negativeMarksTotal = 0;
+        let attemptedCount = 0;
+        let correctCount = 0;
+        let incorrectCount = 0;
+        let unansweredCount = 0;
+
+        for (const q of state.activeQuestions) {
+          const studentAns = state.answers[q.id];
+          const isBlank = !studentAns || (Array.isArray(studentAns) && studentAns.length === 0) || String(studentAns).trim() === "";
+          if (isBlank) {
+            unansweredCount++;
+            continue;
+          }
+          attemptedCount++;
+          const qSnap = await getDoc(doc(db, "questions", q.id));
+          const realKey = qSnap.exists() ? qSnap.data().correctAnswer : null;
+          const normalizedStudent = Array.isArray(studentAns)
+            ? [...studentAns].map((x) => String(x).trim().toLowerCase()).sort().join(",")
+            : String(studentAns).trim().toLowerCase();
+          const normalizedKey = String(realKey || "").trim().toLowerCase();
+
+          if (normalizedKey && normalizedStudent === normalizedKey) {
+            rawObtainedMarks += Number(q.marks || 1);
+            correctCount++;
+          } else {
+            const neg = Math.max(0, Number(q.negativeMarks || 0));
+            rawObtainedMarks -= neg;
+            negativeMarksTotal += neg;
+            incorrectCount++;
+          }
         }
+
+        const maximumMarks = Number(exam.totalMarks || state.activeQuestions.reduce((s, q) => s + Number(q.marks || 1), 0));
+        const finalObtainedMarks = attemptedCount === 0 ? 0 : Math.max(0, Number(rawObtainedMarks.toFixed(2)));
+        const finalPercentage = maximumMarks > 0 ? Number(((finalObtainedMarks / maximumMarks) * 100).toFixed(1)) : 0;
+        const immediatePublish = exam.resultVisibility === "Immediate";
+        const passThreshold = Number(state.settings?.passingPercentage ?? 40);
+        const resultStatus = finalPercentage >= passThreshold ? "PASS" : "FAIL";
+        const verifiedCls = getVerifiedStudentClass() || (exam.className || "");
+
+        // Deterministic document ID (`${exam.id}_${state.user.uid}`) prevents duplicate results
+        // and preserves any existing published result from accidental overwrite.
+        const deterministicResultId = `${exam.id}_${state.user.uid}`;
+        const resultRef = doc(db, "results", deterministicResultId);
+        const existingResSnap = await getDoc(resultRef);
+
+        if (!existingResSnap.exists() || existingResSnap.data().published !== true) {
+          await setDoc(resultRef, {
+            attemptId,
+            examId: exam.id,
+            examName: exam.title,
+            classId: verifiedCls,
+            className: verifiedCls,
+            subjectName: exam.subjectName || "General",
+            studentUid: state.user.uid,
+            studentId: state.profile?.studentId || state.user.uid,
+            studentName: getGmailAccountName(state.user, state.profile),
+            rollNumber: state.profile?.rollNumber || "",
+            attendanceStatus: "PRESENT",
+            examSubmissionStatus: "Submitted",
+            totalQuestions: state.activeQuestions.length,
+            attemptedQuestions: attemptedCount,
+            correctAnswers: correctCount,
+            incorrectAnswers: incorrectCount,
+            unansweredQuestions: unansweredCount,
+            maximumMarks,
+            totalMarks: maximumMarks,
+            obtainedMarks: finalObtainedMarks,
+            negativeMarks: Number(negativeMarksTotal.toFixed(2)),
+            percentage: finalPercentage,
+            resultStatus,
+            published: immediatePublish,
+            createdAt: existingResSnap.exists() ? (existingResSnap.data().createdAt || serverTimestamp()) : serverTimestamp(),
+            updatedAt: serverTimestamp()
+          }, { merge: true });
+        }
+
+        state.lastSubmissionSummary = {
+          examName: exam.title,
+          attemptId,
+          submittedAt: new Date().toLocaleString(),
+          immediatePublish
+        };
+        state.activeExam = null;
+        state.activeAttemptId = null;
+        navigateStudent("exam-submitted");
+      } finally {
+        state.isSubmittingExam = false;
       }
-
-      const totalMarks = Number(exam.totalMarks || state.activeQuestions.reduce((s, q) => s + Number(q.marks || 1), 0));
-      const percentage = totalMarks > 0 ? Math.max(0, (obtainedMarks / totalMarks) * 100).toFixed(1) : "0.0";
-      const immediatePublish = exam.resultVisibility === "Immediate";
-
-      await addDoc(collection(db, "results"), {
-        attemptId,
-        examId: exam.id,
-        examName: exam.title,
-        subjectName: exam.subjectName || "General",
-        studentUid: state.user.uid,
-        studentId: state.profile?.studentId || state.user.uid,
-        studentName: getGmailAccountName(state.user, state.profile),
-        totalQuestions: state.activeQuestions.length,
-        correctAnswers: correctCount,
-        incorrectAnswers: incorrectCount,
-        unansweredQuestions: unansweredCount,
-        obtainedMarks: Math.max(0, obtainedMarks),
-        totalMarks,
-        percentage: Number(percentage),
-        published: immediatePublish,
-        createdAt: serverTimestamp()
-      });
-
-      state.lastSubmissionSummary = {
-        examName: exam.title,
-        attemptId,
-        submittedAt: new Date().toLocaleString(),
-        immediatePublish
-      };
-      state.activeExam = null;
-      state.activeAttemptId = null;
-      navigateStudent("exam-submitted");
     };
 
     function renderExamSubmittedPage(vp) {
@@ -2120,6 +2182,137 @@
             <div><strong>Class:</strong> ${escapeHtml(state.profile?.className || "-")}</div>
           </div>
         </div>
+      `;
+    }
+
+    function formatRemaining24hWindow(expiresAtMs, nowMs = Date.now()) {
+      const diffMs = Math.max(0, Number(expiresAtMs || 0) - nowMs);
+      if (diffMs <= 0) return "Expired";
+      const totalMins = Math.floor(diffMs / 60000);
+      const hrs = Math.floor(totalMins / 60);
+      const mins = totalMins % 60;
+      return `${hrs}h ${mins}m remaining`;
+    }
+
+    function renderTopperListPage(vp) {
+      const verifiedCls = getVerifiedStudentClass();
+      if (!verifiedCls) {
+        vp.innerHTML = `
+          <div class="bg-white dark:bg-[#101B32] border border-red-200 dark:border-red-800 rounded-2xl p-8 text-center text-xs space-y-2">
+            <div class="font-extrabold text-base text-[#DC4545]">Class Verification Required</div>
+            <p class="text-[#64748B]">Your verified class is not set in your profile. Please complete your profile to view your class Topper List.</p>
+          </div>
+        `;
+        return;
+      }
+
+      const nowMs = Date.now();
+      // Filter strictly to student's verified class, Admin status PUBLISHED, and non-expired 24-hour timestamp
+      const activeLeaderboards = (state.topperLeaderboards || []).filter((lb) => {
+        const lbCls = normalizeStudentClass(lb.className || lb.classId || "");
+        if (!lbCls || lbCls !== verifiedCls) return false;
+        if (lb.topperPublishStatus !== "PUBLISHED") return false;
+        const expMs = Number(lb.expiresAtMs || 0);
+        if (!expMs || nowMs >= expMs) return false;
+        return true;
+      });
+
+      const rankTheme = [
+        {
+          label: "1st Position • Gold",
+          medal: "🥇",
+          cardCls: "bg-gradient-to-br from-amber-50 via-yellow-50/70 to-white dark:from-amber-950/40 dark:via-slate-900 dark:to-[#101B32] border-2 border-[#E59A23]",
+          badgeCls: "bg-[#E59A23] text-white"
+        },
+        {
+          label: "2nd Position • Silver",
+          medal: "🥈",
+          cardCls: "bg-gradient-to-br from-slate-100 via-slate-50 to-white dark:from-slate-800/70 dark:via-slate-900 dark:to-[#101B32] border-2 border-slate-400",
+          badgeCls: "bg-slate-600 text-white"
+        },
+        {
+          label: "3rd Position • Bronze",
+          medal: "🥉",
+          cardCls: "bg-gradient-to-br from-orange-50 via-amber-50/40 to-white dark:from-orange-950/35 dark:via-slate-900 dark:to-[#101B32] border-2 border-amber-700/60",
+          badgeCls: "bg-amber-800 text-white"
+        }
+      ];
+
+      vp.innerHTML = `
+        <div class="bg-gradient-to-r from-[#101B32] via-[#172B59] to-[#1E3A8A] text-white rounded-2xl p-6 shadow-lg flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-bold text-[#FACC15] mb-1.5">
+              <span>EXAMORA • OFFICIAL MERIT LEADERBOARD</span>
+            </div>
+            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">🏆 Topper List (${escapeHtml(verifiedCls)})</h1>
+            <p class="text-xs text-blue-200 mt-1">Showing active 24-hour published Top 3 rankings exclusively for <strong>${escapeHtml(verifiedCls)}</strong>.</p>
+          </div>
+          <button type="button" onclick="renderStudentRoute()" class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold cursor-pointer">
+            Refresh Leaderboard
+          </button>
+        </div>
+
+        ${activeLeaderboards.length ? activeLeaderboards.map((lb) => {
+          const examMeta = (state.exams || []).find((ex) => ex.id === lb.examId);
+          const examDateStr = lb.examDate || examMeta?.startDate || "-";
+          const remainingStr = formatRemaining24hWindow(lb.expiresAtMs, nowMs);
+          const eligibleTop3 = (Array.isArray(lb.top3) ? lb.top3 : [])
+            .filter((entry) => entry && entry.attendanceStatus !== "ABSENT" && typeof entry.obtainedMarks === "number")
+            .slice(0, 3);
+
+          return `
+            <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm space-y-5">
+              <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-slate-800 pb-4">
+                <div>
+                  <div class="text-xs font-bold text-[#2563EB] uppercase">${escapeHtml(verifiedCls)} • Exam Date: ${escapeHtml(examDateStr)}</div>
+                  <h2 class="text-lg sm:text-xl font-extrabold mt-0.5">${escapeHtml(lb.examName || "Examination")}</h2>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                  ${statusBadge("Published")}
+                  <span class="px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/50 border border-amber-300/70 text-[#B45309] dark:text-amber-300 font-bold">
+                    ⏳ ${escapeHtml(remainingStr)}
+                  </span>
+                </div>
+              </div>
+
+              ${eligibleTop3.length ? `
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  ${eligibleTop3.map((t, idx) => {
+                    const theme = rankTheme[idx] || rankTheme[2];
+                    const rankNum = Number(t.rank || idx + 1);
+                    return `
+                      <div class="${theme.cardCls} rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-3">
+                        <div class="flex items-center justify-between">
+                          <span class="px-3 py-1 rounded-full text-[11px] font-extrabold ${theme.badgeCls}">${theme.medal} Rank ${rankNum}</span>
+                          <span class="text-xs font-bold text-[#64748B]">${escapeHtml(verifiedCls)}</span>
+                        </div>
+                        <div>
+                          <div class="text-lg font-extrabold text-[#101B32] dark:text-white">${escapeHtml(t.studentName || "Student")}</div>
+                          <div class="text-xs text-[#64748B] mt-0.5">${escapeHtml(lb.examName || "")}</div>
+                        </div>
+                        <div class="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between text-xs">
+                          <div>
+                            <div class="text-[#64748B]">Obtained Marks</div>
+                            <div class="font-extrabold text-sm text-[#101B32] dark:text-white">${t.obtainedMarks} / ${t.totalMarks}</div>
+                          </div>
+                          <div class="text-right">
+                            <div class="text-[#64748B]">Percentage</div>
+                            <div class="font-extrabold text-sm text-[#16A36A]">${t.percentage}%</div>
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              ` : `<div class="py-8 text-center text-xs text-[#64748B]">No eligible students available for Top 3 ranking in this exam.</div>`}
+            </div>
+          `;
+        }).join("") : `
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-10 text-center space-y-2">
+            <div class="text-base font-extrabold">No Active Topper List Published for ${escapeHtml(verifiedCls)}</div>
+            <p class="text-xs text-[#64748B]">When the Administrator publishes a Topper List for ${escapeHtml(verifiedCls)}, it will appear here for 24 hours.</p>
+          </div>
+        `}
       `;
     }
 
