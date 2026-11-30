@@ -1077,14 +1077,62 @@
       return cls;
     }
 
+    function toIsoDateFromDateObj(dtObj) {
+      if (!(dtObj instanceof Date) || Number.isNaN(dtObj.getTime())) return "";
+      const y = dtObj.getFullYear();
+      const m = String(dtObj.getMonth() + 1).padStart(2, "0");
+      const d = String(dtObj.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function normalizeExamDateString(rawDate) {
+      if (!rawDate) return "";
+      if (rawDate && typeof rawDate.toDate === "function") {
+        return toIsoDateFromDateObj(rawDate.toDate());
+      }
+      if (rawDate instanceof Date) {
+        return toIsoDateFromDateObj(rawDate);
+      }
+      const s = String(rawDate).trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const dmy = s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+      if (dmy) {
+        return `${dmy[3]}-${String(Number(dmy[2])).padStart(2, "0")}-${String(Number(dmy[1])).padStart(2, "0")}`;
+      }
+      const parsed = new Date(s);
+      if (!Number.isNaN(parsed.getTime())) return toIsoDateFromDateObj(parsed);
+      return s;
+    }
+
     function parseExamDateTimeMs(dateStr, timeStr) {
-      if (!dateStr) return null;
-      const dClean = String(dateStr).trim();
-      const tClean = String(timeStr || "00:00").trim();
-      const tFormatted = tClean.length === 5 ? `${tClean}:00` : tClean;
-      const dt1 = new Date(`${dClean}T${tFormatted}`).getTime();
+      if (!dateStr && !timeStr) return null;
+      if (dateStr && typeof dateStr.toDate === "function") {
+        return dateStr.toDate().getTime();
+      }
+      const isoDate = normalizeExamDateString(dateStr);
+      if (!isoDate) return null;
+
+      let tClean = String(timeStr || "00:00").trim();
+      // Support 12-hour strings like "10:00 AM" / "2:30 PM" if present
+      const ampmMatch = tClean.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM)$/i);
+      if (ampmMatch) {
+        let hrs = Number(ampmMatch[1]);
+        const mins = ampmMatch[2];
+        const secs = ampmMatch[3] || "00";
+        const mer = ampmMatch[4].toUpperCase();
+        if (mer === "PM" && hrs < 12) hrs += 12;
+        if (mer === "AM" && hrs === 12) hrs = 0;
+        tClean = `${String(hrs).padStart(2, "0")}:${mins}:${secs}`;
+      } else if (/^\d{1,2}:\d{2}$/.test(tClean)) {
+        const [hPart, mPart] = tClean.split(":");
+        tClean = `${String(Number(hPart)).padStart(2, "0")}:${mPart}:00`;
+      } else if (!tClean) {
+        tClean = "00:00:00";
+      }
+
+      const dt1 = new Date(`${isoDate}T${tClean}`).getTime();
       if (!Number.isNaN(dt1)) return dt1;
-      const dt2 = new Date(`${dClean} ${tClean}`).getTime();
+      const dt2 = new Date(`${isoDate} ${tClean}`).getTime();
       return Number.isNaN(dt2) ? null : dt2;
     }
 
@@ -1456,10 +1504,11 @@
       const nowMs = Date.now();
       const todayIso = getTodayLocalIsoDate();
       const classExams = (state.exams || []).filter((e) => normalizeStudentClass(e.className) === verifiedCls);
-      const todaysExams = classExams.filter((e) => e.startDate === todayIso && getExamLifecycleState(e, nowMs).phase !== "Cancelled");
+      const todaysExams = classExams.filter((e) => normalizeExamDateString(e.startDate) === todayIso && getExamLifecycleState(e, nowMs).phase !== "Cancelled");
       const upcomingExams = classExams.filter((e) => {
         const life = getExamLifecycleState(e, nowMs);
-        return life.phase === "Scheduled" && e.startDate !== todayIso;
+        if (life.phase === "Cancelled" || life.phase === "Draft" || life.phase === "Completed") return false;
+        return life.phase === "Scheduled" || (typeof life.startMs === "number" && life.startMs > nowMs);
       });
       const completedExams = classExams.filter((e) => getExamLifecycleState(e, nowMs).phase === "Completed");
 
@@ -1692,10 +1741,11 @@
       const todayIso = getTodayLocalIsoDate();
       const classExams = (state.exams || []).filter((e) => normalizeStudentClass(e.className) === verifiedCls);
 
-      const todaysList = classExams.filter((e) => e.startDate === todayIso && getExamLifecycleState(e, nowMs).phase !== "Cancelled");
+      const todaysList = classExams.filter((e) => normalizeExamDateString(e.startDate) === todayIso && getExamLifecycleState(e, nowMs).phase !== "Cancelled");
       const upcomingList = classExams.filter((e) => {
         const life = getExamLifecycleState(e, nowMs);
-        return life.phase === "Scheduled" && e.startDate !== todayIso;
+        if (life.phase === "Cancelled" || life.phase === "Draft" || life.phase === "Completed") return false;
+        return life.phase === "Scheduled" || (typeof life.startMs === "number" && life.startMs > nowMs);
       });
       const completedList = classExams.filter((e) => getExamLifecycleState(e, nowMs).phase === "Completed");
 
