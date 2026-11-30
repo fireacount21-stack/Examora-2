@@ -475,6 +475,7 @@
       isSubmittingExam: false,
       bookmarks: [],
       readNotifIds: JSON.parse(localStorage.getItem("examora_read_notifs") || "[]"),
+      dismissedNotifIds: JSON.parse(localStorage.getItem("examora_dismissed_notifs") || "[]"),
       activeExam: null,
       activeAttemptId: null,
       activeQuestions: [],
@@ -1353,12 +1354,13 @@
 
     function getCombinedStudentNotifications() {
       const verifiedCls = getVerifiedStudentClass();
+      const dismissed = new Set(state.dismissedNotifIds || []);
       const autoNotifs = buildAutomaticClassExamNotifications(state.exams || [], verifiedCls);
       const adminAnns = (state.announcements || []).filter((a) => {
         if (!a.className || String(a.className).trim().toLowerCase() === "all") return true;
         return normalizeStudentClass(a.className) === verifiedCls;
       });
-      return [...autoNotifs, ...adminAnns];
+      return [...autoNotifs, ...adminAnns].filter((n) => !dismissed.has(n.id));
     }
 
     function updateUnreadNotifBadge() {
@@ -2855,7 +2857,10 @@
             <h1 class="text-2xl font-extrabold">Notifications &amp; Exam Reminders (${escapeHtml(verifiedCls || "Class")})</h1>
             <p class="text-xs text-[#64748B]">Automatic schedule reminders &amp; updates for your registered class only.</p>
           </div>
-          <button type="button" onclick="markAllNotifsRead()" class="px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer">Mark All as Read</button>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <button type="button" onclick="markAllNotifsRead()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">Mark All as Read</button>
+            ${allNotifs.length ? `<button type="button" onclick="deleteAllNotifications()" class="px-4 py-2 rounded-xl bg-[#DC4545] hover:bg-red-700 text-white font-bold cursor-pointer">Delete All</button>` : ""}
+          </div>
         </div>
         <div class="space-y-3">
           ${allNotifs.length ? allNotifs.map((a) => {
@@ -2869,9 +2874,14 @@
                   </div>
                   <p class="text-[#64748B]">${escapeHtml(a.message)}</p>
                 </div>
-                <button type="button" onclick="toggleNotifReadStatus('${escapeHtml(a.id)}')" class="px-3 py-1.5 rounded-lg border font-bold shrink-0 cursor-pointer">
-                  ${isRead ? "Mark Unread" : "Mark Read"}
-                </button>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" onclick="toggleNotifReadStatus('${escapeHtml(a.id)}')" class="px-3 py-1.5 rounded-lg border font-bold cursor-pointer">
+                    ${isRead ? "Mark Unread" : "Mark Read"}
+                  </button>
+                  <button type="button" onclick="deleteSingleNotification('${escapeHtml(a.id)}')" class="px-3 py-1.5 rounded-lg bg-[#DC4545]/10 hover:bg-[#DC4545]/20 text-[#DC4545] font-bold cursor-pointer">
+                    Delete
+                  </button>
+                </div>
               </div>
             `;
           }).join("") : `<div class="bg-white dark:bg-[#101B32] border rounded-2xl p-10 text-center text-xs text-[#64748B]">No notifications for ${escapeHtml(verifiedCls || "your class")} yet.</div>`}
@@ -2889,10 +2899,29 @@
     };
 
     window.markAllNotifsRead = () => {
-      state.readNotifIds = state.announcements.map((a) => a.id);
+      const allIds = getCombinedStudentNotifications().map((a) => a.id);
+      state.readNotifIds = [...new Set([...state.readNotifIds, ...allIds])];
       localStorage.setItem("examora_read_notifs", JSON.stringify(state.readNotifIds));
       updateUnreadNotifBadge();
       renderStudentRoute();
+    };
+
+    window.deleteSingleNotification = (id) => {
+      if (!id) return;
+      state.dismissedNotifIds = [...new Set([...(state.dismissedNotifIds || []), id])];
+      localStorage.setItem("examora_dismissed_notifs", JSON.stringify(state.dismissedNotifIds));
+      updateUnreadNotifBadge();
+      renderStudentRoute();
+      showToast("Notification deleted.", "info");
+    };
+
+    window.deleteAllNotifications = () => {
+      const allIds = getCombinedStudentNotifications().map((a) => a.id);
+      state.dismissedNotifIds = [...new Set([...(state.dismissedNotifIds || []), ...allIds])];
+      localStorage.setItem("examora_dismissed_notifs", JSON.stringify(state.dismissedNotifIds));
+      updateUnreadNotifBadge();
+      renderStudentRoute();
+      showToast("All notifications deleted.", "info");
     };
 
     function renderCertificatesView(vp) {
@@ -3064,6 +3093,33 @@
       });
     }
 
+    function buildCursiveSignatureDataUrl(sigText = "Md Ehtesab") {
+      const c = document.createElement("canvas");
+      c.width = 440;
+      c.height = 140;
+      const ctx = c.getContext("2d");
+      ctx.clearRect(0, 0, c.width, c.height);
+      ctx.strokeStyle = "#101B32";
+      ctx.fillStyle = "#101B32";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // Draw flowing cursive calligraphy strokes for "Md Ehtesab"
+      ctx.font = "italic 64px 'Great Vibes', 'Pacifico', 'Lucida Handwriting', 'Brush Script MT', cursive";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(String(sigText || "Md Ehtesab"), c.width / 2, c.height / 2 - 2);
+
+      // Decorative cursive flourish underline sweep
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(85, 108);
+      ctx.bezierCurveTo(165, 122, 275, 96, 355, 112);
+      ctx.stroke();
+
+      return c.toDataURL("image/png");
+    }
+
     function buildExamoraLogoDataUrl() {
       const c = document.createElement("canvas");
       c.width = 120;
@@ -3198,14 +3254,13 @@
       pdf.text("Result QR Code", 263, 84, { align: "center" });
 
       // Cursive Authorization Signature & Footer with Unique Result ID
+      const sigImgUrl = buildCursiveSignatureDataUrl(authorizedSignatureText);
+      try { pdf.addImage(sigImgUrl, "PNG", 204, 146, 63, 18); } catch {}
       pdf.setDrawColor(229, 154, 35);
       pdf.line(195, 165, 276, 165);
-      pdf.setFont("times", "italic");
-      pdf.setFontSize(17);
-      pdf.setTextColor(16, 27, 50);
-      pdf.text(authorizedSignatureText, 235.5, 162.5, { align: "center" });
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(8.5);
+      pdf.setTextColor(16, 27, 50);
       pdf.text("Authorization Signature", 235.5, 172, { align: "center" });
 
       pdf.setFont("helvetica", "bold");
@@ -3386,10 +3441,8 @@
       if (qrUrl) {
         try { pdf.addImage(qrUrl, "PNG", 238, 138, 28, 28); } catch {}
       }
-      pdf.setFont("times", "italic");
-      pdf.setFontSize(17);
-      pdf.setTextColor(16, 27, 50);
-      pdf.text("Md Ehtesab", 203, 156, { align: "center" });
+      const certSigImgUrl = buildCursiveSignatureDataUrl("Md Ehtesab");
+      try { pdf.addImage(certSigImgUrl, "PNG", 175, 141, 56, 18); } catch {}
       pdf.setDrawColor(148, 163, 184);
       pdf.line(178, 160, 228, 160);
       pdf.setFont("helvetica", "bold");
