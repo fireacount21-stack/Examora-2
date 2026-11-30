@@ -57,12 +57,60 @@
     .glow-name {
       animation: glowPulse 2.4s ease-in-out infinite;
     }
+    @keyframes petalFall {
+      0% { transform: translateY(-10vh) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(105vh) rotate(540deg); opacity: 0.7; }
+    }
+    .petal-piece {
+      position: fixed;
+      top: -24px;
+      pointer-events: none;
+      z-index: 125;
+      animation: petalFall linear forwards;
+    }
   </style>
 </head>
 <body class="bg-[#F4F7FC] text-[#1E293B] dark:bg-[#0B1221] dark:text-slate-100 antialiased selection:bg-[#2563EB] selection:text-white">
 
   <!-- TOAST NOTIFICATIONS -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- FIRST-LOGIN CERTIFICATE CONGRATULATIONS CELEBRATION OVERLAY -->
+  <div id="cert-celebration-overlay" class="fixed inset-0 z-[120] hidden items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 overflow-y-auto">
+    <div id="cert-celebration-petals" class="fixed inset-0 pointer-events-none overflow-hidden z-[121]"></div>
+    <div class="relative z-[126] max-w-2xl w-full bg-gradient-to-br from-[#101B32] via-[#172B59] to-[#101B32] text-white border-2 border-[#E59A23] rounded-3xl p-6 sm:p-8 shadow-2xl space-y-5 text-center">
+      <div class="flex items-center justify-between">
+        <span class="px-3 py-1 rounded-full bg-[#E59A23]/20 border border-[#E59A23]/40 text-[#FACC15] text-[11px] font-extrabold tracking-wider uppercase">
+          EXAMORA • CERTIFICATE ACHIEVEMENT
+        </span>
+        <button type="button" onclick="dismissCertificateCelebration()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold cursor-pointer">
+          Close Animation ✕
+        </button>
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-2xl sm:text-4xl font-black tracking-tight text-[#FACC15]">CONGRATULATIONS!</div>
+        <p class="text-sm sm:text-base font-bold text-white">You have achieved something special!</p>
+        <p class="text-xs text-slate-300 max-w-xl mx-auto">
+          EXAMORA proudly recognizes your hard work and dedication. Your Achievement, Your Pride!
+        </p>
+      </div>
+
+      <div id="celeb-cert-card" class="bg-white text-[#1E293B] rounded-2xl p-5 border-2 border-[#D99B16] text-left space-y-2 text-xs shadow-inner"></div>
+
+      <div class="flex flex-wrap items-center justify-center gap-3 pt-1">
+        <button type="button" id="celeb-download-btn" class="px-5 py-2.5 rounded-xl bg-[#16A36A] hover:bg-emerald-600 text-white font-extrabold text-xs shadow cursor-pointer">
+          Download Certificate PDF
+        </button>
+        <button type="button" id="celeb-view-btn" class="px-5 py-2.5 rounded-xl bg-[#2563EB] hover:bg-blue-600 text-white font-bold text-xs shadow cursor-pointer">
+          View Certificate
+        </button>
+        <button type="button" onclick="dismissCertificateCelebration()" class="px-5 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs cursor-pointer">
+          Continue to Portal
+        </button>
+      </div>
+    </div>
+  </div>
 
   <!-- MODAL DIALOG -->
   <div id="global-modal" class="fixed inset-0 z-[90] hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
@@ -369,7 +417,14 @@
         </div>
       </header>
 
-      <main id="student-viewport" class="flex-1 p-4 lg:p-6 max-w-[1500px] w-full mx-auto space-y-6"></main>
+      <main id="student-viewport" class="flex-1 p-4 lg:p-6 pb-20 lg:pb-6 max-w-[1500px] w-full mx-auto space-y-6"></main>
+      <nav id="student-mobile-bottom-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 h-14 bg-white/95 dark:bg-[#101B32]/95 backdrop-blur border-t border-[#E2E8F0] dark:border-slate-800 px-2 flex items-center justify-around text-[10px] font-bold">
+        <button type="button" onclick="navigateStudent('dashboard')" class="flex flex-col items-center gap-0.5 text-[#2563EB] cursor-pointer"><i data-lucide="layout-dashboard" class="w-4 h-4"></i><span>Home</span></button>
+        <button type="button" onclick="navigateStudent('exams')" class="flex flex-col items-center gap-0.5 text-[#64748B] cursor-pointer"><i data-lucide="clipboard-list" class="w-4 h-4"></i><span>Exams</span></button>
+        <button type="button" onclick="navigateStudent('results')" class="flex flex-col items-center gap-0.5 text-[#64748B] cursor-pointer"><i data-lucide="award" class="w-4 h-4"></i><span>Results</span></button>
+        <button type="button" onclick="navigateStudent('certificates')" class="flex flex-col items-center gap-0.5 text-[#64748B] cursor-pointer"><i data-lucide="badge-check" class="w-4 h-4"></i><span>Certificates</span></button>
+        <button type="button" onclick="navigateStudent('achievements')" class="flex flex-col items-center gap-0.5 text-[#64748B] cursor-pointer"><i data-lucide="trophy" class="w-4 h-4"></i><span>Levels</span></button>
+      </nav>
     </div>
   </div>
 
@@ -482,17 +537,19 @@
 
     const NAV_ITEMS = [
       { id: "dashboard", label: "Dashboard", icon: "layout-dashboard" },
+      { id: "exams", label: "My Exams", icon: "clipboard-list" },
+      { id: "results", label: "My Results", icon: "award" },
+      { id: "certificates", label: "My Certificates", icon: "badge-check" },
+      { id: "achievements", label: "Achievement Center", icon: "trophy" },
+      { id: "badges", label: "My Badges", icon: "medal" },
+      { id: "notifications", label: "Notifications", icon: "bell" },
       { id: "profile", label: "My Profile", icon: "user" },
-      { id: "exams", label: "Exams", icon: "clipboard-list" },
+      { id: "help", label: "Help & Support", icon: "life-buoy" },
       { id: "practice", label: "Practice Questions", icon: "brain-circuit" },
       { id: "subjects", label: "Subjects", icon: "book-open" },
       { id: "materials", label: "Study Materials", icon: "folder-open" },
-      { id: "results", label: "My Results", icon: "award" },
       { id: "performance", label: "My Performance", icon: "bar-chart-3" },
       { id: "bookmarks", label: "Bookmarks", icon: "bookmark" },
-      { id: "notifications", label: "Notifications", icon: "bell" },
-      { id: "certificates", label: "Certificates", icon: "badge-check" },
-      { id: "help", label: "Help & Support", icon: "life-buoy" },
       { id: "settings", label: "Settings", icon: "settings" }
     ];
 
@@ -1108,7 +1165,8 @@
         state.certificates = snap.docs
           .map((d) => ({ id: d.id, ...d.data() }))
           .filter((c) => c.studentUid === state.user.uid || (myName && (c.studentName || "").trim().toLowerCase() === myName) || (myStuId && (c.studentId || "").trim().toLowerCase() === myStuId));
-        if (state.route === "certificates") renderStudentRoute();
+        checkAndTriggerFirstLoginCertificateCelebration(state.certificates);
+        if (state.route === "certificates" || state.route === "achievements") renderStudentRoute();
       }, "certificates");
     }
 
@@ -1198,6 +1256,8 @@
         case "performance": renderPerformanceAnalytics(vp); break;
         case "bookmarks": renderBookmarksView(vp); break;
         case "notifications": renderNotificationsView(vp); break;
+        case "achievements": renderAchievementsAndLevelsView(vp); break;
+        case "badges": renderMyBadgesDedicatedView(vp); break;
         case "certificates": renderCertificatesView(vp); break;
         case "help": renderHelpSupportView(vp); break;
         case "settings": renderStudentSettingsView(vp); break;
@@ -1212,55 +1272,78 @@
     function renderStudentDashboard(vp) {
       const p = state.profile || {};
       const displayName = getGmailAccountName(state.user, p);
-      const upcoming = state.exams.filter((e) => e.status === "Scheduled");
-      const ongoing = state.exams.filter((e) => e.status === "Published" || e.status === "Ongoing");
-      const completed = state.exams.filter((e) => e.status === "Completed");
-      const scores = state.results.map((r) => Number(r.percentage || 0));
-      const avgScore = scores.length ? (scores.reduce((a, b) => a + b, 0) / scores.length).toFixed(1) + "%" : "—";
-      const bestScore = scores.length ? Math.max(...scores).toFixed(1) + "%" : "—";
-      const pendingResultsCount = Math.max(0, state.attempts.filter((a) => a.status === "Submitted").length - state.results.length);
+      const studentAccountId = p.studentId || state.user?.uid || "---";
+      const classLabel = p.className || "Not Assigned";
+      const avatarSrc = p.photoURL || state.user?.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=2563EB&color=fff`;
 
-      const cards = [
-        { label: "Available Exams", val: state.exams.length, icon: "clipboard-list", color: "text-[#2563EB]", route: "exams" },
-        { label: "Upcoming Exams", val: upcoming.length, icon: "calendar", color: "text-[#E59A23]", route: "exams" },
-        { label: "Ongoing Exams", val: ongoing.length, icon: "radio", color: "text-[#16A36A]", route: "exams" },
-        { label: "Completed Exams", val: completed.length, icon: "check-circle-2", color: "text-indigo-500", route: "exams" },
-        { label: "Total Attempts", val: state.attempts.length, icon: "activity", color: "text-[#2563EB]", route: "exams" },
-        { label: "Average Score", val: avgScore, icon: "trending-up", color: "text-[#16A36A]", route: "performance" },
-        { label: "Best Score", val: bestScore, icon: "trophy", color: "text-[#E59A23]", route: "performance" },
-        { label: "Published Results", val: state.results.length, icon: "award", color: "text-[#16A36A]", route: "results" },
-        { label: "Pending Results", val: pendingResultsCount, icon: "clock", color: "text-[#64748B]", route: "results" },
-        { label: "Study Materials", val: state.materials.length, icon: "folder-open", color: "text-[#2563EB]", route: "materials" }
+      const metrics = evaluateStudentAchievementMetrics(state.results);
+      const unlockedBadges = metrics.badges.filter((b) => b.unlocked);
+      const primaryBadgeName = unlockedBadges.length ? unlockedBadges[unlockedBadges.length - 1].name : "Aspiring Scholar";
+
+      const attemptedCount = state.attempts.filter((a) => a.status === "Submitted").length || state.attempts.length;
+      const passThreshold = Number(state.settings.passingPercentage || 40);
+      const passedCount = state.results.filter((r) => r.published === true && Number(r.percentage || 0) >= passThreshold).length;
+      const overallProgressPct = Math.min(100, metrics.levelProgressPct);
+      const nextLevelTarget = metrics.levelNumber >= 50 ? "Diamond Tier (Level 50+)" : `Level ${metrics.levelNumber + 1}`;
+      const nextLevelProgressPct = metrics.levelNumber >= 50 ? 100 : Math.min(100, Math.round(((metrics.avgPct % 20) / 20) * 100) || 45);
+
+      const statCards = [
+        { label: "Exams Attempted", val: attemptedCount, icon: "activity", color: "text-[#2563EB]", route: "exams" },
+        { label: "Exams Passed", val: passedCount, icon: "check-circle-2", color: "text-[#16A36A]", route: "results" },
+        { label: "Average Percentage", val: `${metrics.avgPct}%`, icon: "trending-up", color: "text-[#2563EB]", route: "performance" },
+        { label: "Current 80% Streak", val: `${metrics.currentStreak80}/30`, icon: "flame", color: "text-[#E59A23]", route: "achievements" },
+        { label: "Next Level Progress", val: `${nextLevelProgressPct}%`, icon: "sparkles", color: "text-indigo-500", route: "achievements" }
       ];
 
       vp.innerHTML = `
-        <div class="bg-gradient-to-r from-[#101B32] via-[#172B59] to-[#1E3A8A] text-white rounded-2xl p-6 shadow-xl flex flex-col md:flex-row md:items-center md:justify-between gap-4 border border-blue-400/20">
-          <div>
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-xs font-semibold mb-2">
-              <span class="w-2 h-2 rounded-full bg-[#16A36A] live-dot"></span>
-              ${escapeHtml(state.user?.email || p.email || "")} • ID: ${escapeHtml(p.studentId || "Verified")}
+        <!-- Hero Student Identity & Achievement Card -->
+        <div class="bg-gradient-to-r from-[#101B32] via-[#172B59] to-[#1E3A8A] text-white rounded-2xl p-6 shadow-xl border border-blue-400/20 space-y-5">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <img src="${avatarSrc}" alt="${escapeHtml(displayName)}" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-[#E59A23] shadow-md shrink-0" />
+              <div>
+                <div class="inline-flex flex-wrap items-center gap-2 text-xs text-blue-200 font-semibold mb-1">
+                  <span class="w-2 h-2 rounded-full bg-[#16A36A] live-dot"></span>
+                  <span>ID: <strong class="font-mono text-white">${escapeHtml(studentAccountId)}</strong></span>
+                  <span>•</span>
+                  <span>Class: <strong class="text-white">${escapeHtml(classLabel)}</strong></span>
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight flex flex-wrap items-baseline gap-2">
+                  <span>Welcome,</span>
+                  <span class="text-blue-300 glow-name">${escapeHtml(displayName)}!</span>
+                </h1>
+                <p class="text-slate-300 text-xs sm:text-sm mt-1">
+                  Level <strong class="text-[#FACC15]">${metrics.levelNumber}</strong> • Rank: <strong class="text-white">${escapeHtml(metrics.rankName)}</strong> • Badge: <strong class="text-emerald-300">${escapeHtml(primaryBadgeName)}</strong>
+                </p>
+              </div>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight flex flex-wrap items-baseline gap-2">
-              <span>Hi,</span>
-              <span class="text-blue-300 glow-name">${escapeHtml(displayName)}!</span>
-            </h1>
-            <p class="text-slate-300 text-sm mt-1">Welcome back to EXAMORA. All published exams, study materials, and results are synced live.</p>
+
+            <div class="flex flex-wrap gap-2 text-xs">
+              <button type="button" onclick="navigateStudent('exams')" class="px-4 py-2.5 rounded-xl bg-white text-[#101B32] font-bold shadow hover:bg-slate-100 cursor-pointer">My Exams</button>
+              <button type="button" onclick="navigateStudent('results')" class="px-4 py-2.5 rounded-xl bg-[#2563EB] text-white font-bold shadow hover:bg-blue-500 cursor-pointer">My Results</button>
+              <button type="button" onclick="navigateStudent('certificates')" class="px-4 py-2.5 rounded-xl bg-[#16A36A] text-white font-bold shadow hover:bg-emerald-600 cursor-pointer">My Certificates</button>
+            </div>
           </div>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" onclick="navigateStudent('exams')" class="px-4 py-2 rounded-xl bg-white text-[#101B32] font-bold text-xs shadow hover:bg-slate-100 cursor-pointer">View Exams</button>
-            <button type="button" onclick="navigateStudent('practice')" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white font-bold text-xs shadow hover:bg-blue-500 cursor-pointer">Practice Questions</button>
-            <button type="button" onclick="navigateStudent('materials')" class="px-4 py-2 rounded-xl bg-[#16A36A] text-white font-bold text-xs shadow hover:bg-emerald-600 cursor-pointer">Study Materials</button>
-            <button type="button" onclick="navigateStudent('results')" class="px-4 py-2 rounded-xl bg-white/15 text-white font-bold text-xs hover:bg-white/25 cursor-pointer">My Results</button>
+
+          <!-- Overall & Next Level Progress Bars -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-white/15 text-xs">
+            <div class="space-y-1.5">
+              <div class="flex justify-between font-semibold"><span>Overall Exam &amp; Level 50 Progress</span><span>${overallProgressPct}%</span></div>
+              <div class="w-full h-2.5 rounded-full bg-white/15 overflow-hidden"><div class="h-full bg-[#FACC15]" style="width:${overallProgressPct}%"></div></div>
+            </div>
+            <div class="space-y-1.5">
+              <div class="flex justify-between font-semibold"><span>Next Milestone: ${escapeHtml(nextLevelTarget)}</span><span>${nextLevelProgressPct}%</span></div>
+              <div class="w-full h-2.5 rounded-full bg-white/15 overflow-hidden"><div class="h-full bg-[#38BDF8]" style="width:${nextLevelProgressPct}%"></div></div>
+            </div>
           </div>
         </div>
 
+        <!-- 5 Key Metrics Grid -->
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
-          ${cards.map((c) => `
+          ${statCards.map((c) => `
             <button type="button" onclick="navigateStudent('${c.route}')" class="card-hover text-left bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 shadow-sm hover:border-[#2563EB] cursor-pointer">
-              <div class="flex items-center justify-between mb-2">
-                <div class="p-2 rounded-xl bg-[#F4F7FC] dark:bg-slate-800 ${c.color}">
-                  <i data-lucide="${c.icon}" class="w-4 h-4"></i>
-                </div>
+              <div class="p-2 rounded-xl bg-[#F4F7FC] dark:bg-slate-800 ${c.color} w-fit mb-2">
+                <i data-lucide="${c.icon}" class="w-4 h-4"></i>
               </div>
               <div class="text-2xl font-extrabold">${c.val}</div>
               <div class="text-xs text-[#64748B] font-medium mt-0.5">${c.label}</div>
@@ -1268,64 +1351,22 @@
           `).join("")}
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div class="lg:col-span-2 bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-4">
-              <h2 class="font-bold text-base">Active &amp; Scheduled Exams</h2>
-              <button type="button" onclick="navigateStudent('exams')" class="text-xs font-bold text-[#2563EB] hover:underline cursor-pointer">Exam Center →</button>
-            </div>
-            <div class="space-y-3">
-              ${state.exams.slice(0, 4).map((e) => `
-                <div class="p-4 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <div class="flex items-center gap-2">
-                      <span class="font-bold text-sm">${escapeHtml(e.title)}</span>
-                      ${statusBadge(e.status)}
-                    </div>
-                    <div class="text-xs text-[#64748B] mt-1">
-                      Subject: ${escapeHtml(e.subjectName || "General")} • Duration: ${e.durationMinutes || 60} mins • Marks: ${e.totalMarks || 0}
-                    </div>
-                  </div>
-                  ${e.status === "Published" || e.status === "Ongoing"
-                    ? `<button type="button" onclick="navigateStudent('exam-instructions', '${e.id}')" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold shrink-0 cursor-pointer">Start Exam</button>`
-                    : `<span class="text-xs font-semibold text-[#64748B]">${escapeHtml(e.startDate || e.status)}</span>`
-                  }
-                </div>
-              `).join("") || `<div class="py-8 text-center text-xs text-[#64748B]">No exams published for your class yet.</div>`}
-            </div>
-          </div>
-
-          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-4">
-              <h2 class="font-bold text-base">Admin Announcements</h2>
-              <button type="button" onclick="navigateStudent('notifications')" class="text-xs font-bold text-[#2563EB] hover:underline cursor-pointer">View All</button>
-            </div>
-            <div class="space-y-3 text-xs">
-              ${state.announcements.slice(0, 4).map((a) => `
-                <div class="p-3.5 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">
-                  <div class="font-bold text-[#1E293B] dark:text-white">${escapeHtml(a.title)}</div>
-                  <p class="text-[#64748B] mt-1 line-clamp-2">${escapeHtml(a.message)}</p>
-                </div>
-              `).join("") || `<div class="py-8 text-center text-xs text-[#64748B]">No announcements posted yet.</div>`}
-            </div>
-          </div>
-        </div>
-
+        <!-- Recent Results & Recent Certificates -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm">
             <div class="flex items-center justify-between mb-3">
               <h3 class="font-bold text-base">Recent Published Results</h3>
-              <button type="button" onclick="navigateStudent('results')" class="text-xs font-bold text-[#2563EB] hover:underline cursor-pointer">All Results</button>
+              <button type="button" onclick="navigateStudent('results')" class="text-xs font-bold text-[#2563EB] hover:underline cursor-pointer">View All →</button>
             </div>
             ${state.results.length ? `
               <div class="space-y-2.5 text-xs">
                 ${state.results.slice(0, 4).map((r) => `
-                  <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 flex items-center justify-between">
+                  <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 flex items-center justify-between gap-2">
                     <div>
                       <div class="font-bold">${escapeHtml(r.examName || "Examination")}</div>
-                      <div class="text-[#64748B]">Score: ${r.obtainedMarks}/${r.totalMarks} (${r.percentage}%)</div>
+                      <div class="text-[#64748B]">Score: ${r.obtainedMarks}/${r.totalMarks} (${r.percentage}%) • Grade: ${escapeHtml(r.grade || computeGradeFromPercentage(r.percentage))}</div>
                     </div>
-                    <button type="button" onclick="navigateStudent('result-details', '${r.id}')" class="px-3 py-1.5 rounded-lg bg-[#16A36A] text-white font-bold cursor-pointer">View Result</button>
+                    <button type="button" onclick="navigateStudent('result-details', '${r.id}')" class="px-3 py-1.5 rounded-lg bg-[#16A36A] text-white font-bold cursor-pointer">View</button>
                   </div>
                 `).join("")}
               </div>
@@ -1333,37 +1374,26 @@
           </div>
 
           <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-            <h3 class="font-bold text-base mb-3">Score Trend (Published Results)</h3>
-            ${state.results.length
-              ? `<div class="h-52"><canvas id="dash-score-chart"></canvas></div>`
-              : `<div class="py-12 text-center text-xs text-[#64748B]">Complete an exam and await Admin result publication to view progress analytics.</div>`
-            }
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="font-bold text-base">Recent Certificates</h3>
+              <button type="button" onclick="navigateStudent('certificates')" class="text-xs font-bold text-[#2563EB] hover:underline cursor-pointer">View All →</button>
+            </div>
+            ${state.certificates.length ? `
+              <div class="space-y-2.5 text-xs">
+                ${state.certificates.slice(0, 4).map((c) => `
+                  <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 flex items-center justify-between gap-2">
+                    <div>
+                      <div class="font-bold">${escapeHtml(c.certificateTitle || "Certificate of Achievement")}</div>
+                      <div class="text-[#64748B] font-mono">${escapeHtml(c.certificateId || c.id)} • ${escapeHtml(c.status === "Revoked" ? "Revoked" : "Valid")}</div>
+                    </div>
+                    <button type="button" onclick="previewStudentCertificateModal('${c.id}')" class="px-3 py-1.5 rounded-lg bg-[#2563EB] text-white font-bold cursor-pointer">Preview</button>
+                  </div>
+                `).join("")}
+              </div>
+            ` : `<div class="py-8 text-center text-xs text-[#64748B]">No certificates issued yet.</div>`}
           </div>
         </div>
       `;
-
-      if (state.results.length) {
-        setTimeout(() => {
-          const ctx = document.getElementById("dash-score-chart");
-          if (ctx) {
-            new Chart(ctx, {
-              type: "line",
-              data: {
-                labels: state.results.map((r) => r.examName || "Exam"),
-                datasets: [{
-                  label: "Percentage %",
-                  data: state.results.map((r) => Number(r.percentage || 0)),
-                  borderColor: "#2563EB",
-                  backgroundColor: "rgba(37, 99, 235, 0.15)",
-                  fill: true,
-                  tension: 0.35
-                }]
-              },
-              options: { responsive: true, maintainAspectRatio: false, scales: { y: { min: 0, max: 100 } } }
-            });
-          }
-        }, 50);
-      }
     }
 
     function renderStudentProfile(vp) {
@@ -2289,6 +2319,7 @@
                 <p class="text-xs text-[#64748B]">Issued to <strong>${escapeHtml(c.studentName || "")}</strong> • Date: ${escapeHtml(c.issueDate || "-")}</p>
                 <div class="flex flex-wrap gap-2 pt-2">
                   <button type="button" onclick="previewStudentCertificateModal('${c.id}')" class="px-3.5 py-2 rounded-xl border border-[#2563EB] text-[#2563EB] text-xs font-bold cursor-pointer">Preview</button>
+                  <button type="button" onclick="openCertificateCelebration(state.certificates.find(x => x.id === '${c.id}'), false)" class="px-3.5 py-2 rounded-xl bg-[#E59A23] text-white text-xs font-bold cursor-pointer">Celebrate</button>
                   <button type="button" onclick="downloadStudentCertById('${c.id}')" class="px-3.5 py-2 rounded-xl bg-[#16A36A] text-white text-xs font-bold cursor-pointer">Download PDF</button>
                   <button type="button" onclick="previewStudentCertificateModal('${c.id}'); setTimeout(() => window.print(), 300)" class="px-3.5 py-2 rounded-xl bg-[#101B32] text-white text-xs font-bold cursor-pointer">Print</button>
                 </div>
@@ -2493,35 +2524,41 @@
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
       const p = state.profile || {};
-      const studentName = getGmailAccountName(state.user, p);
-      const studentAccountId = p.studentId || r.studentId || state.user.uid;
-      const className = p.className || r.className || "-";
-      const examName = r.examName || "Examination";
-      const subjectName = r.subjectName || "General";
-      const tot = Number(r.totalMarks ?? r.totalQuestions ?? 0);
-      const obt = Number(r.obtainedMarks ?? 0);
-      const pct = r.percentage !== undefined ? Number(r.percentage) : (tot > 0 ? Number(((obt / tot) * 100).toFixed(1)) : 0);
-      const passed = pct >= Number(state.settings.passingPercentage || 40);
-      const grade = r.grade || computeGradeFromPercentage(pct);
-      const verificationId = r.verificationId || `RES-VER-${String(resultId).slice(0, 8).toUpperCase()}`;
-      const verifyUrl = `${window.location.origin}/Examora/?verifyResult=${encodeURIComponent(verificationId)}&resultId=${encodeURIComponent(resultId)}`;
-      const examDateStr = r.examDate || (r.createdAt?.toDate ? r.createdAt.toDate().toLocaleDateString() : new Date().toLocaleDateString());
-      const publishDateStr = r.publishedAt?.toDate ? r.publishedAt.toDate().toLocaleDateString() : new Date().toLocaleDateString();
 
+      // All 19 Required Details
+      const logoUrl = buildExamoraLogoDataUrl(); // 1. EXAMORA Website Logo
+      const studentName = getGmailAccountName(state.user, p); // 2. Student Name
+      const studentAccountId = p.studentId || r.studentId || state.user.uid; // 3. Student Account ID
+      const className = p.className || r.className || "-"; // 4. Class
+      const subjectName = r.subjectName || "General"; // 5. Subject
+      const examName = r.examName || "Examination"; // 6. Exam Name
+      const examDateStr = r.examDate || (r.createdAt?.toDate ? r.createdAt.toDate().toLocaleDateString() : new Date().toLocaleDateString()); // 7. Exam Date
+      const publishDateStr = r.publishedAt?.toDate ? r.publishedAt.toDate().toLocaleDateString() : new Date().toLocaleDateString(); // 8. Result Publish Date
+      const totalQuestions = Number(r.totalQuestions ?? r.totalMarks ?? 0); // 9. Total Questions
+      const correctAnswers = Number(r.correctAnswers ?? 0); // 10. Correct Answers
+      const wrongAnswers = Number(r.incorrectAnswers ?? 0); // 11. Wrong Answers
+      const totalMarks = Number(r.totalMarks ?? totalQuestions ?? 0); // 12. Total Marks
+      const obtainedMarks = Number(r.obtainedMarks ?? 0); // 13. Obtained Marks
+      const percentage = r.percentage !== undefined ? Number(r.percentage) : (totalMarks > 0 ? Number(((obtainedMarks / totalMarks) * 100).toFixed(1)) : 0); // 14. Percentage
+      const grade = r.grade || computeGradeFromPercentage(percentage); // 15. Grade
+      const passed = percentage >= Number(state.settings.passingPercentage || 40);
+      const resultStatus = r.resultStatus || (passed ? "PASSED" : "FAILED"); // 16. Result Status
+      const authorizedSignatureText = "Authorized Signature • EXAMORA"; // 17. Authorized Signature
+      const uniqueResultId = r.verificationId || `RES-${String(resultId).slice(0, 8).toUpperCase()}`; // 18. Unique Result ID
+      const verifyUrl = `${window.location.origin}/Examora/verify.html?resultId=${encodeURIComponent(uniqueResultId)}`;
       const qrUrl = await generateQrDataUrl(JSON.stringify({
+        uniqueResultId,
         verifyUrl,
-        verificationId,
-        resultId,
         studentName,
         studentAccountId,
         examName,
-        obtainedMarks: obt,
-        totalMarks: tot,
-        percentage: pct
-      }));
-      const logoUrl = buildExamoraLogoDataUrl();
+        obtainedMarks,
+        totalMarks,
+        percentage,
+        status: resultStatus
+      })); // 19. Result Verification QR Code
 
-      // Navy Blue (#101B32) & Gold (#E59A23) A4 Landscape Frame
+      // A4 Landscape Navy Blue (#101B32), White & Gold (#E59A23) Theme
       pdf.setFillColor(255, 255, 255);
       pdf.rect(0, 0, 297, 210, "F");
       pdf.setDrawColor(16, 27, 50);
@@ -2531,87 +2568,84 @@
       pdf.setLineWidth(0.9);
       pdf.rect(12.5, 12.5, 272, 185);
 
-      // Header Banner
       pdf.setFillColor(16, 27, 50);
-      pdf.rect(13, 13, 271, 28, "F");
-      try { pdf.addImage(logoUrl, "PNG", 18, 16, 22, 22); } catch {}
+      pdf.rect(13, 13, 271, 27, "F");
+      try { pdf.addImage(logoUrl, "PNG", 18, 15.5, 22, 22); } catch {}
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(18);
+      pdf.setFontSize(17);
       pdf.setTextColor(255, 255, 255);
-      pdf.text("EXAMORA — OFFICIAL RESULT STATEMENT", 46, 25);
+      pdf.text("EXAMORA — OFFICIAL RESULT REPORT", 46, 25);
       pdf.setFont("helvetica", "normal");
-      pdf.setFontSize(9.5);
+      pdf.setFontSize(9);
       pdf.setTextColor(229, 154, 35);
-      pdf.text("Academic Examination & Assessment Transcript", 46, 34);
+      pdf.text("Verified Academic Examination Scorecard", 46, 34);
 
-      // Student & Exam Metadata Block
-      pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(10);
-      pdf.setTextColor(16, 27, 50);
-      pdf.text(`Student Name: ${studentName}`, 18, 50);
-      pdf.text(`Student Account ID: ${studentAccountId}`, 18, 57);
-      pdf.text(`Class: ${className}`, 18, 64);
-
-      pdf.text(`Exam Name: ${examName}`, 155, 50);
-      pdf.text(`Subject: ${subjectName}`, 155, 57);
-      pdf.text(`Exam Date: ${examDateStr}  |  Publish Date: ${publishDateStr}`, 155, 64);
-
-      // Clean Marks Table
-      pdf.setFillColor(244, 247, 252);
-      pdf.rect(18, 72, 222, 9, "F");
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9.5);
       pdf.setTextColor(16, 27, 50);
-      pdf.text("Subject / Component", 22, 78);
-      pdf.text("Total Marks", 105, 78);
-      pdf.text("Obtained Marks", 142, 78);
-      pdf.text("Percentage", 180, 78);
-      pdf.text("Status / Grade", 210, 78);
+      pdf.text(`Student Name: ${studentName}   |   Account ID: ${studentAccountId}   |   Class: ${className}`, 18, 48);
+      pdf.text(`Exam: ${examName}   |   Subject: ${subjectName}   |   Exam Date: ${examDateStr}   |   Publish Date: ${publishDateStr}`, 18, 55);
 
-      pdf.setFont("helvetica", "normal");
-      pdf.setTextColor(30, 41, 59);
-      pdf.rect(18, 81, 222, 12);
-      pdf.text(String(subjectName), 22, 88.5);
-      pdf.text(String(tot), 105, 88.5);
-      pdf.text(String(obt), 142, 88.5);
-      pdf.text(`${pct}%`, 180, 88.5);
-      pdf.text(`${passed ? "PASS" : "FAIL"}`, 210, 88.5);
+      // Attractive Marks Table
+      pdf.setFillColor(16, 27, 50);
+      pdf.rect(18, 62, 222, 8.5, "F");
+      pdf.setTextColor(255, 255, 255);
+      pdf.setFontSize(8.5);
+      pdf.text("Total Qs", 22, 67.5);
+      pdf.text("Correct", 48, 67.5);
+      pdf.text("Wrong", 72, 67.5);
+      pdf.text("Total Marks", 96, 67.5);
+      pdf.text("Obtained", 128, 67.5);
+      pdf.text("Percentage", 158, 67.5);
+      pdf.text("Grade", 188, 67.5);
+      pdf.text("Status", 214, 67.5);
 
+      pdf.setFillColor(248, 250, 252);
+      pdf.rect(18, 70.5, 222, 10, "F");
       pdf.setFont("helvetica", "bold");
-      pdf.setFontSize(10);
+      pdf.setFontSize(9);
+      pdf.setTextColor(30, 41, 59);
+      pdf.text(String(totalQuestions), 22, 77);
+      pdf.setTextColor(22, 163, 74);
+      pdf.text(String(correctAnswers), 48, 77);
+      pdf.setTextColor(220, 38, 38);
+      pdf.text(String(wrongAnswers), 72, 77);
+      pdf.setTextColor(16, 27, 50);
+      pdf.text(String(totalMarks), 96, 77);
+      pdf.text(String(obtainedMarks), 128, 77);
       pdf.setTextColor(37, 99, 235);
-      pdf.text(`Grade: ${grade}`, 18, 106);
+      pdf.text(`${percentage}%`, 158, 77);
+      pdf.text(String(grade), 188, 77);
       pdf.setTextColor(passed ? 22 : 220, passed ? 163 : 69, passed ? 106 : 69);
-      pdf.text(`Result Status: ${passed ? "PASSED" : "FAILED"}`, 110, 106);
+      pdf.text(String(resultStatus), 214, 77);
 
-      // QR Code on Right
       if (qrUrl) {
-        try { pdf.addImage(qrUrl, "PNG", 246, 48, 34, 34); } catch {}
+        try { pdf.addImage(qrUrl, "PNG", 246, 46, 34, 34); } catch {}
       }
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(7.5);
       pdf.setTextColor(16, 27, 50);
-      pdf.text("Scan to Verify Result", 263, 86, { align: "center" });
+      pdf.text("Result QR Code", 263, 84, { align: "center" });
 
-      // Authorized Signature & Footer
-      pdf.setDrawColor(100, 116, 139);
-      pdf.line(195, 166, 275, 166);
+      // Signature & Footer with Unique Result ID
+      pdf.setDrawColor(229, 154, 35);
+      pdf.line(195, 165, 276, 165);
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(9.5);
       pdf.setTextColor(16, 27, 50);
-      pdf.text("Authorized Signature • EXAMORA", 235, 172, { align: "center" });
+      pdf.text(authorizedSignatureText, 235.5, 172, { align: "center" });
 
       pdf.setFont("helvetica", "bold");
       pdf.setFontSize(8.5);
       pdf.setTextColor(37, 99, 235);
-      pdf.text(`Result Verification ID: ${verificationId}`, 18, 172);
+      pdf.text(`Unique Result ID: ${uniqueResultId}`, 18, 170);
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(8);
       pdf.setTextColor(100, 116, 139);
-      pdf.text(`Verify URL: ${verifyUrl}`, 18, 179);
+      pdf.text(`EXAMORA Official Portal • Verification URL: ${verifyUrl}`, 18, 178);
 
-      pdf.save(`EXAMORA_Result_${verificationId}.pdf`);
-      showToast("Result PDF downloaded.", "success");
+      pdf.save(`Examora_Result_${uniqueResultId}.pdf`);
+      showToast("Professional Result PDF downloaded.", "success");
     };
 
     window.previewStudentCertificateModal = async (certDocId) => {
@@ -2771,6 +2805,270 @@
         outEl.innerHTML = `<span class="text-[#DC4545] font-semibold">${escapeHtml(err.message)}</span>`;
       }
     };
+
+
+    // =========================================================================
+    // PART 5, 6, 7 & 8: 50+ LEVELS, DIAMOND 30x80% RULE, BADGES & CELEBRATION
+    // =========================================================================
+    function evaluateStudentAchievementMetrics(resultsList) {
+      // Deduplicate by examId keeping the latest/highest published record per exam
+      const byExam = new Map();
+      (resultsList || []).forEach((r) => {
+        if (r.published !== true) return;
+        const examKey = r.examId || r.id;
+        const prev = byExam.get(examKey);
+        const pct = Number(r.percentage ?? (Number(r.totalMarks || 0) > 0 ? (Number(r.obtainedMarks || 0) / Number(r.totalMarks || 0)) * 100 : 0));
+        if (!prev || pct >= prev.pct) {
+          byExam.set(examKey, { ...r, pct });
+        }
+      });
+
+      const uniquePublished = Array.from(byExam.values());
+      const totalCompletedExams = uniquePublished.length;
+      const avgPct = totalCompletedExams
+        ? Number((uniquePublished.reduce((acc, item) => acc + item.pct, 0) / totalCompletedExams).toFixed(1))
+        : 0;
+
+      // Consecutive streak of published exam results with >= 80%
+      let currentStreak80 = 0;
+      let maxStreak80 = 0;
+      uniquePublished.forEach((item) => {
+        if (item.pct >= 80) {
+          currentStreak80++;
+          if (currentStreak80 > maxStreak80) maxStreak80 = currentStreak80;
+        } else {
+          currentStreak80 = 0;
+        }
+      });
+
+      // Compute Level (1..50+ extendable to 100+)
+      let levelNumber = 1;
+      if (totalCompletedExams > 0) {
+        const rawLevel = Math.min(50, Math.max(1, Math.floor(totalCompletedExams * 1 + avgPct / 4)));
+        levelNumber = rawLevel;
+      }
+
+      const has30Consecutive80 = maxStreak80 >= 30 || currentStreak80 >= 30;
+      const diamondUnlocked = has30Consecutive80 && levelNumber >= 50;
+
+      let rankName = "Bronze";
+      let rankColor = "#B45309";
+      let levelTitle = `Level ${levelNumber} • Bronze Scholar`;
+
+      if (diamondUnlocked) {
+        rankName = "Diamond";
+        rankColor = "#0284C7";
+        levelTitle = "Level 50 • Diamond Achiever";
+      } else if (levelNumber >= 21 && levelNumber <= 49) {
+        rankName = "Gold";
+        rankColor = "#D97706";
+        levelTitle = `Level ${levelNumber} • Gold Achiever`;
+      } else if (levelNumber >= 11 && levelNumber <= 20) {
+        rankName = "Silver";
+        rankColor = "#64748B";
+        levelTitle = `Level ${levelNumber} • Silver Achiever`;
+      }
+
+      const streakProgressPct = Math.min(100, Math.round((currentStreak80 / 30) * 100));
+      const levelProgressPct = Math.min(100, Math.round((levelNumber / 50) * 100));
+
+      const badges = [
+        { name: "First Exam Completed", unlocked: totalCompletedExams >= 1, icon: "check-circle" },
+        { name: "First 80% Achievement", unlocked: uniquePublished.some((x) => x.pct >= 80), icon: "star" },
+        { name: "5 Exams Completed", unlocked: totalCompletedExams >= 5, icon: "award" },
+        { name: "10 Exams Completed", unlocked: totalCompletedExams >= 10, icon: "medal" },
+        { name: "20 Exams Completed", unlocked: totalCompletedExams >= 20, icon: "crown" },
+        { name: "30 Consecutive 80% Achievement", unlocked: has30Consecutive80, icon: "flame" },
+        { name: "Level 50 Diamond Achiever", unlocked: diamondUnlocked, icon: "gem" }
+      ];
+
+      return {
+        totalCompletedExams,
+        avgPct,
+        currentStreak80,
+        maxStreak80,
+        levelNumber,
+        rankName,
+        rankColor,
+        levelTitle,
+        streakProgressPct,
+        levelProgressPct,
+        diamondUnlocked,
+        badges
+      };
+    }
+
+    function renderAchievementsAndLevelsView(vp) {
+      const m = evaluateStudentAchievementMetrics(state.results);
+      vp.innerHTML = `
+        <div>
+          <h1 class="text-2xl font-extrabold">Achievement Levels, Diamond Eligibility &amp; Badges</h1>
+          <p class="text-xs text-[#64748B]">50+ Level system (Bronze 1-10, Silver 11-20, Gold 21-49, Diamond 50+, expandable to 100+) computed from verified published results.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5 text-xs">
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-3">
+            <div class="text-[#64748B] font-bold uppercase">Current Level &amp; Rank</div>
+            <div class="text-2xl font-extrabold" style="color:${m.rankColor}">${escapeHtml(m.levelTitle)}</div>
+            <div class="text-[#64748B]">Rank Tier: <strong>${escapeHtml(m.rankName)}</strong> • Avg Score: <strong>${m.avgPct}%</strong></div>
+            <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div class="h-full bg-[#2563EB]" style="width:${m.levelProgressPct}%"></div>
+            </div>
+            <div class="text-[11px] text-[#64748B]">Level 50 Progress: ${m.levelProgressPct}% (${m.levelNumber}/50)</div>
+          </div>
+
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-3">
+            <div class="text-[#64748B] font-bold uppercase">30-Exam ≥80% Streak</div>
+            <div class="text-2xl font-extrabold text-[#16A36A]">${m.currentStreak80} / 30 Exams</div>
+            <div class="text-[#64748B]">Best Streak: <strong>${m.maxStreak80}</strong> • Published Exams: <strong>${m.totalCompletedExams}</strong></div>
+            <div class="w-full h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+              <div class="h-full bg-[#16A36A]" style="width:${m.streakProgressPct}%"></div>
+            </div>
+            <div class="text-[11px] text-[#64748B]">Diamond Streak Progress: ${m.streakProgressPct}%</div>
+          </div>
+
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-3">
+            <div class="text-[#64748B] font-bold uppercase">Diamond Level Status</div>
+            <div class="text-2xl font-extrabold ${m.diamondUnlocked ? "text-[#0284C7]" : "text-[#E59A23]"}">
+              ${m.diamondUnlocked ? "DIAMOND UNLOCKED" : "IN PROGRESS"}
+            </div>
+            <p class="text-[#64748B] leading-relaxed">
+              Requires <strong>30 consecutive published exams with ≥80%</strong> marks and <strong>Level 50 progress</strong>. Any exam below 80% resets the consecutive streak.
+            </p>
+          </div>
+        </div>
+
+        <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-6 shadow-sm space-y-4">
+          <h2 class="font-bold text-base">Achievement Badges</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            ${m.badges.map((b) => `
+              <div class="p-4 rounded-xl border ${b.unlocked ? "border-[#16A36A] bg-emerald-50/50 dark:bg-emerald-950/20" : "border-[#E2E8F0] dark:border-slate-800 opacity-65"} flex items-center gap-3">
+                <div class="p-2.5 rounded-xl ${b.unlocked ? "bg-[#16A36A] text-white" : "bg-slate-200 dark:bg-slate-800 text-[#64748B]"}">
+                  <i data-lucide="${b.icon}" class="w-4 h-4"></i>
+                </div>
+                <div>
+                  <div class="font-bold">${escapeHtml(b.name)}</div>
+                  <div class="text-[11px] font-semibold ${b.unlocked ? "text-[#16A36A]" : "text-[#64748B]"}">${b.unlocked ? "Unlocked" : "Locked"}</div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+    }
+
+    function launchConfettiAndPetals() {
+      const container = document.getElementById("cert-celebration-petals");
+      if (!container) return;
+      container.innerHTML = "";
+      const colors = ["#FACC15", "#E59A23", "#2563EB", "#F43F5E", "#10B981", "#FBBF24"];
+      for (let i = 0; i < 36; i++) {
+        const piece = document.createElement("div");
+        const isPetal = i % 2 === 0;
+        const size = 8 + Math.floor(Math.random() * 9);
+        piece.className = "petal-piece";
+        piece.style.left = `${Math.random() * 100}%`;
+        piece.style.width = `${size}px`;
+        piece.style.height = `${isPetal ? size * 1.3 : size}px`;
+        piece.style.backgroundColor = colors[i % colors.length];
+        piece.style.borderRadius = isPetal ? "999px 0 999px 0" : "2px";
+        piece.style.animationDuration = `${3.2 + Math.random() * 2.5}s`;
+        piece.style.animationDelay = `${Math.random() * 0.9}s`;
+        container.appendChild(piece);
+      }
+    }
+
+    function checkAndTriggerFirstLoginCertificateCelebration(certsList) {
+      if (!state.user || !Array.isArray(certsList) || !certsList.length) return;
+      const seenKey = `examora_seen_certs_${state.user.uid}`;
+      const seenIds = JSON.parse(localStorage.getItem(seenKey) || "[]");
+      const newlyIssued = certsList.find((c) => {
+        if (c.status === "Revoked") return false;
+        const cid = c.certificateId || c.id;
+        return cid && !seenIds.includes(cid);
+      });
+      if (newlyIssued) {
+        openCertificateCelebration(newlyIssued, true);
+      }
+    }
+
+    window.openCertificateCelebration = (certObj, markSeenOnce = true) => {
+      if (!certObj) return;
+      const cid = certObj.certificateId || certObj.id;
+      if (markSeenOnce && state.user && cid) {
+        const seenKey = `examora_seen_certs_${state.user.uid}`;
+        const seenIds = JSON.parse(localStorage.getItem(seenKey) || "[]");
+        if (!seenIds.includes(cid)) {
+          seenIds.push(cid);
+          localStorage.setItem(seenKey, JSON.stringify(seenIds));
+        }
+      }
+
+      const overlay = document.getElementById("cert-celebration-overlay");
+      const card = document.getElementById("celeb-cert-card");
+      const dlBtn = document.getElementById("celeb-download-btn");
+      const viewBtn = document.getElementById("celeb-view-btn");
+      if (!overlay || !card) return;
+
+      const studentDisplay = getGmailAccountName(state.user, state.profile);
+      card.innerHTML = `
+        <div class="flex items-center justify-between border-b border-[#D99B16]/40 pb-2">
+          <span class="font-extrabold text-[#101B32] uppercase">EXAMORA • ${escapeHtml(certObj.certificateTitle || "Certificate of Achievement")}</span>
+          <span class="font-mono font-bold text-[#2563EB]">${escapeHtml(cid)}</span>
+        </div>
+        <div class="text-lg font-extrabold text-[#1E3A8A] pt-1">${escapeHtml(certObj.studentName || studentDisplay)}</div>
+        <div class="font-bold text-[#101B32]">${escapeHtml(certObj.courseOrExam || certObj.achievementTitle || certObj.examName || "")}</div>
+        <p class="text-[#475569]">${escapeHtml(certObj.description || "")}</p>
+        <div class="text-[11px] text-[#64748B] pt-1">Issued on: <strong>${escapeHtml(certObj.issueDate || "-")}</strong></div>
+      `;
+
+      if (dlBtn) dlBtn.onclick = () => downloadStudentCertById(certObj.id);
+      if (viewBtn) {
+        viewBtn.onclick = () => {
+          dismissCertificateCelebration();
+          navigateStudent("certificates");
+          setTimeout(() => previewStudentCertificateModal(certObj.id), 150);
+        };
+      }
+
+      overlay.classList.remove("hidden");
+      overlay.classList.add("flex");
+      launchConfettiAndPetals();
+    };
+
+    window.dismissCertificateCelebration = () => {
+      const overlay = document.getElementById("cert-celebration-overlay");
+      const petals = document.getElementById("cert-celebration-petals");
+      if (overlay) {
+        overlay.classList.add("hidden");
+        overlay.classList.remove("flex");
+      }
+      if (petals) petals.innerHTML = "";
+    };
+
+
+    function renderMyBadgesDedicatedView(vp) {
+      const m = evaluateStudentAchievementMetrics(state.results);
+      vp.innerHTML = `
+        <div>
+          <h1 class="text-2xl font-extrabold">My Achievement Badges</h1>
+          <p class="text-xs text-[#64748B]">Unlocked and upcoming academic badges based on your verified exam milestones.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+          ${m.badges.map((b) => `
+            <div class="bg-white dark:bg-[#101B32] border ${b.unlocked ? "border-[#16A36A]" : "border-[#E2E8F0] dark:border-slate-800 opacity-75"} rounded-2xl p-5 shadow-sm flex items-start gap-3.5">
+              <div class="p-3 rounded-xl ${b.unlocked ? "bg-[#16A36A] text-white" : "bg-slate-100 dark:bg-slate-800 text-[#64748B]"} shrink-0">
+                <i data-lucide="${b.icon}" class="w-5 h-5"></i>
+              </div>
+              <div class="space-y-1">
+                <div class="font-extrabold text-sm">${escapeHtml(b.name)}</div>
+                <div class="text-[#64748B]">${b.unlocked ? "Status: Unlocked • Verified Milestone" : "Status: Locked • Keep practicing & passing exams"}</div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
 
     if (localStorage.getItem("examora_theme") === "dark") {
       document.documentElement.classList.add("dark");
