@@ -1152,32 +1152,48 @@
     function buildAutomaticClassExamNotifications(examsList, verifiedClass) {
       if (!verifiedClass) return [];
       const seenMap = new Map();
+      const nowMs = Date.now();
+      const todayIso = getTodayLocalIsoDate();
+
       (examsList || []).forEach((ex) => {
         const exCls = normalizeStudentClass(ex.className);
         if (!exCls || exCls !== verifiedClass) return;
-        const life = getExamLifecycleState(ex, Date.now());
+        const life = getExamLifecycleState(ex, nowMs);
         if (life.phase === "Draft") return;
 
+        const normDate = normalizeExamDateString(ex.startDate);
+        const isToday = normDate === todayIso && life.phase !== "Cancelled";
         const isCancelled = life.phase === "Cancelled";
         const scheduleSig = `${ex.startDate || ""}|${ex.startTime || ""}|${ex.endDate || ""}|${ex.endTime || ""}|${life.phase}`;
         const notifId = `AUTO_EXAM_${ex.id}`;
+
         const title = isCancelled
-          ? `EXAM CANCELLED: ${ex.title || "Examination"} (${verifiedClass})`
-          : `EXAM REMINDER • ${ex.subjectName || ex.title || "Exam"} (${verifiedClass})`;
+          ? `Exam Cancelled • ${ex.title || "Examination"}`
+          : (isToday
+              ? `Today's Exam • ${ex.title || ex.subjectName || "Examination"}`
+              : `Exam Schedule Reminder • ${ex.title || ex.subjectName || "Examination"}`);
 
         const message = isCancelled
-          ? `This exam (${ex.title || "Examination"}) for ${verifiedClass} has been cancelled by Admin.`
-          : `Exam Name: ${ex.title || "Examination"} | Subject: ${ex.subjectName || "-"} | Class: ${verifiedClass} | Date: ${ex.startDate || "-"} | Start Time: ${ex.startTime || "-"} | End Time: ${ex.endTime || "-"} | Duration: ${ex.durationMinutes || 60} Minutes | Status: ${life.label}`;
+          ? `This examination (${ex.title || "Examination"}) for ${verifiedClass} has been cancelled by the Administrator.`
+          : (isToday
+              ? `Your exam is scheduled TODAY (${normDate || ex.startDate || "-"}) from ${ex.startTime || "-"} to ${ex.endTime || "-"}. Please be ready on time.`
+              : `Upcoming exam scheduled on ${normDate || ex.startDate || "-"} (${ex.startTime || "-"} – ${ex.endTime || "-"}) for ${verifiedClass}.`);
 
         seenMap.set(notifId, {
           id: notifId,
           examId: ex.id,
           className: verifiedClass,
+          subjectName: ex.subjectName || "General",
+          examDate: normDate || ex.startDate || "-",
+          startTime: ex.startTime || "-",
+          endTime: ex.endTime || "-",
+          durationMinutes: Number(ex.durationMinutes || 60),
           title,
           message,
           scheduleSig,
           status: life.label,
           isAutomatic: true,
+          isToday,
           isCancelled
         });
       });
@@ -2847,44 +2863,158 @@
       showToast("All dashboard messages cleared.", "info");
     };
 
+    state.notifFilter = state.notifFilter || "all";
+
+    window.setNotifFilter = (filterKey) => {
+      state.notifFilter = filterKey || "all";
+      renderStudentRoute();
+    };
+
     function renderNotificationsView(vp) {
       const verifiedCls = getVerifiedStudentClass();
       const allNotifs = getCombinedStudentNotifications();
+      const activeFilter = state.notifFilter || "all";
+
+      const unreadCount = allNotifs.filter((n) => !state.readNotifIds.includes(n.id)).length;
+      const todayCount = allNotifs.filter((n) => n.isToday).length;
+      const examCount = allNotifs.filter((n) => n.isAutomatic && !n.isToday).length;
+      const noticeCount = allNotifs.filter((n) => !n.isAutomatic).length;
+
+      const filteredNotifs = allNotifs.filter((n) => {
+        const isRead = state.readNotifIds.includes(n.id);
+        if (activeFilter === "unread") return !isRead;
+        if (activeFilter === "today") return Boolean(n.isToday);
+        if (activeFilter === "exams") return Boolean(n.isAutomatic && !n.isToday);
+        if (activeFilter === "notices") return !n.isAutomatic;
+        return true;
+      });
+
+      const filterTabs = [
+        { key: "all", label: `All (${allNotifs.length})` },
+        { key: "today", label: `Today (${todayCount})` },
+        { key: "exams", label: `Schedule (${examCount})` },
+        { key: "unread", label: `Unread (${unreadCount})` },
+        { key: "notices", label: `Notices (${noticeCount})` }
+      ];
 
       vp.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 class="text-2xl font-extrabold">Notifications &amp; Exam Reminders (${escapeHtml(verifiedCls || "Class")})</h1>
-            <p class="text-xs text-[#64748B]">Automatic schedule reminders &amp; updates for your registered class only.</p>
+        <div class="bg-gradient-to-r from-[#101B32] via-[#172B59] to-[#1E3A8A] text-white rounded-2xl p-5 sm:p-6 shadow-lg flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div class="space-y-1">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 text-[11px] font-bold text-blue-200">
+              <i data-lucide="bell-ring" class="w-3.5 h-3.5 text-[#FACC15]"></i>
+              <span>NOTIFICATION CENTER • ${escapeHtml(verifiedCls || "CLASS")}</span>
+            </div>
+            <h1 class="text-2xl font-extrabold tracking-tight">Exam Reminders &amp; Alerts</h1>
+            <p class="text-xs text-blue-200">Clear schedule alerts for today's exams, upcoming exams, and class notices. Delete old items anytime to keep your inbox clean.</p>
           </div>
-          <div class="flex flex-wrap items-center gap-2 text-xs">
-            <button type="button" onclick="markAllNotifsRead()" class="px-4 py-2 rounded-xl border font-bold cursor-pointer">Mark All as Read</button>
-            ${allNotifs.length ? `<button type="button" onclick="deleteAllNotifications()" class="px-4 py-2 rounded-xl bg-[#DC4545] hover:bg-red-700 text-white font-bold cursor-pointer">Delete All</button>` : ""}
+          <div class="flex flex-wrap items-center gap-2 text-xs shrink-0">
+            ${allNotifs.length ? `
+              <button type="button" onclick="markAllNotifsRead()" class="px-4 py-2.5 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold transition cursor-pointer">
+                Mark All Read
+              </button>
+              <button type="button" onclick="deleteAllNotifications()" class="px-4 py-2.5 rounded-xl bg-[#DC4545] hover:bg-red-600 text-white font-extrabold shadow transition cursor-pointer inline-flex items-center gap-1.5">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                <span>Delete All</span>
+              </button>
+            ` : ""}
           </div>
         </div>
-        <div class="space-y-3">
-          ${allNotifs.length ? allNotifs.map((a) => {
-            const isRead = state.readNotifIds.includes(a.id);
+
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+          ${filterTabs.map((t) => {
+            const active = activeFilter === t.key;
             return `
-              <div class="bg-white dark:bg-[#101B32] border ${isRead ? "border-[#E2E8F0] dark:border-slate-800" : "border-[#2563EB]"} rounded-2xl p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-                <div onclick="openNotificationExamTarget('${escapeHtml(a.id)}', '${escapeHtml(a.examId || "")}')" class="cursor-pointer space-y-1 flex-1">
-                  <div class="flex items-center gap-2">
-                    <h3 class="font-bold text-sm">${escapeHtml(a.title)}</h3>
-                    ${!isRead ? `<span class="px-2 py-0.5 rounded bg-[#2563EB] text-white text-[10px] font-bold">UNREAD</span>` : `<span class="px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-[#64748B] text-[10px] font-bold">READ</span>`}
+              <button type="button" onclick="setNotifFilter('${t.key}')" class="px-3.5 py-2 rounded-xl font-bold border transition cursor-pointer ${
+                active
+                  ? "bg-[#2563EB] text-white border-[#2563EB] shadow-sm"
+                  : "bg-white dark:bg-[#101B32] border-[#E2E8F0] dark:border-slate-800 text-[#64748B] hover:text-[#1E293B] dark:hover:text-white"
+              }">
+                ${escapeHtml(t.label)}
+              </button>
+            `;
+          }).join("")}
+        </div>
+
+        <div class="space-y-3">
+          ${filteredNotifs.length ? filteredNotifs.map((a) => {
+            const isRead = state.readNotifIds.includes(a.id);
+            const isCancelled = Boolean(a.isCancelled);
+            const isToday = Boolean(a.isToday);
+
+            let accentBar = "bg-[#2563EB]";
+            let iconName = "calendar-clock";
+            let iconBoxCls = "bg-blue-50 text-[#2563EB] dark:bg-blue-950/50 dark:text-blue-300";
+            let typeBadge = `<span class="px-2.5 py-0.5 rounded-full bg-blue-50 text-[#2563EB] dark:bg-blue-950/60 dark:text-blue-300 text-[10px] font-extrabold uppercase">Schedule</span>`;
+
+            if (isCancelled) {
+              accentBar = "bg-[#DC4545]";
+              iconName = "calendar-x";
+              iconBoxCls = "bg-red-50 text-[#DC4545] dark:bg-red-950/50 dark:text-red-300";
+              typeBadge = `<span class="px-2.5 py-0.5 rounded-full bg-red-100 text-[#DC4545] text-[10px] font-extrabold uppercase">Cancelled</span>`;
+            } else if (isToday) {
+              accentBar = "bg-[#16A36A]";
+              iconName = "alarm-clock";
+              iconBoxCls = "bg-emerald-50 text-[#16A36A] dark:bg-emerald-950/50 dark:text-emerald-300";
+              typeBadge = `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-[#16A36A] text-[10px] font-extrabold uppercase">Exam Today</span>`;
+            } else if (!a.isAutomatic) {
+              accentBar = "bg-[#E59A23]";
+              iconName = "megaphone";
+              iconBoxCls = "bg-amber-50 text-[#B45309] dark:bg-amber-950/50 dark:text-amber-300";
+              typeBadge = `<span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-[#B45309] text-[10px] font-extrabold uppercase">Notice</span>`;
+            }
+
+            return `
+              <div class="relative overflow-hidden bg-white dark:bg-[#101B32] border ${isRead ? "border-[#E2E8F0] dark:border-slate-800 opacity-90" : "border-[#2563EB]/60 shadow-sm"} rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs transition hover:shadow-md">
+                <span class="absolute inset-y-0 left-0 w-1.5 ${accentBar}"></span>
+
+                <div onclick="openNotificationExamTarget('${escapeHtml(a.id)}', '${escapeHtml(a.examId || "")}')" class="cursor-pointer flex items-start gap-3.5 flex-1 min-w-0 pl-1">
+                  <div class="w-10 h-10 rounded-xl ${iconBoxCls} flex items-center justify-center shrink-0 mt-0.5">
+                    <i data-lucide="${iconName}" class="w-5 h-5"></i>
                   </div>
-                  <p class="text-[#64748B]">${escapeHtml(a.message)}</p>
+
+                  <div class="space-y-1.5 flex-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <h3 class="font-extrabold text-sm sm:text-base text-[#1E293B] dark:text-white truncate">${escapeHtml(a.title)}</h3>
+                      ${typeBadge}
+                      ${!isRead
+                        ? `<span class="px-2 py-0.5 rounded-full bg-[#2563EB] text-white text-[10px] font-bold">NEW</span>`
+                        : `<span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[#64748B] text-[10px] font-bold">READ</span>`
+                      }
+                    </div>
+
+                    <p class="text-xs text-[#475569] dark:text-slate-300 leading-relaxed">${escapeHtml(a.message)}</p>
+
+                    ${a.isAutomatic ? `
+                      <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px] font-semibold text-[#64748B]">
+                        <span class="px-2.5 py-1 rounded-lg bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">Subject: <strong class="text-[#1E293B] dark:text-slate-200">${escapeHtml(a.subjectName || "-")}</strong></span>
+                        <span class="px-2.5 py-1 rounded-lg bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">Date: <strong class="text-[#1E293B] dark:text-slate-200 font-mono">${escapeHtml(a.examDate || "-")}</strong></span>
+                        <span class="px-2.5 py-1 rounded-lg bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">Time: <strong class="text-[#1E293B] dark:text-slate-200 font-mono">${escapeHtml(a.startTime || "-")} – ${escapeHtml(a.endTime || "-")}</strong></span>
+                        <span class="px-2.5 py-1 rounded-lg bg-[#F4F7FC] dark:bg-slate-900 border border-[#E2E8F0] dark:border-slate-800">Duration: <strong class="text-[#1E293B] dark:text-slate-200">${Number(a.durationMinutes || 60)}m</strong></span>
+                      </div>
+                    ` : ""}
+                  </div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  <button type="button" onclick="toggleNotifReadStatus('${escapeHtml(a.id)}')" class="px-3 py-1.5 rounded-lg border font-bold cursor-pointer">
+
+                <div class="flex items-center justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-[#E2E8F0] dark:border-slate-800">
+                  <button type="button" onclick="toggleNotifReadStatus('${escapeHtml(a.id)}')" class="px-3 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 font-bold cursor-pointer">
                     ${isRead ? "Mark Unread" : "Mark Read"}
                   </button>
-                  <button type="button" onclick="deleteSingleNotification('${escapeHtml(a.id)}')" class="px-3 py-1.5 rounded-lg bg-[#DC4545]/10 hover:bg-[#DC4545]/20 text-[#DC4545] font-bold cursor-pointer">
-                    Delete
+                  <button type="button" onclick="deleteSingleNotification('${escapeHtml(a.id)}')" class="px-3 py-2 rounded-xl bg-[#DC4545]/10 hover:bg-[#DC4545] text-[#DC4545] hover:text-white font-bold transition inline-flex items-center gap-1 cursor-pointer">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    <span>Delete</span>
                   </button>
                 </div>
               </div>
             `;
-          }).join("") : `<div class="bg-white dark:bg-[#101B32] border rounded-2xl p-10 text-center text-xs text-[#64748B]">No notifications for ${escapeHtml(verifiedCls || "your class")} yet.</div>`}
+          }).join("") : `
+            <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-10 text-center space-y-2 text-xs">
+              <div class="w-12 h-12 mx-auto rounded-2xl bg-[#F4F7FC] dark:bg-slate-900 text-[#64748B] flex items-center justify-center">
+                <i data-lucide="bell-off" class="w-6 h-6"></i>
+              </div>
+              <div class="font-extrabold text-sm text-[#1E293B] dark:text-white">No Notifications in This View</div>
+              <p class="text-[#64748B]">Your notification list for ${escapeHtml(verifiedCls || "your class")} is clean.</p>
+            </div>
+          `}
         </div>
       `;
     }
