@@ -497,6 +497,7 @@
       { id: "dashboard", label: "Dashboard", icon: "layout-dashboard" },
       { id: "exams", label: "My Exams", icon: "clipboard-list" },
       { id: "timetable", label: "Exam Timetable", icon: "calendar-days" },
+      { id: "exam-history", label: "All Exam History", icon: "history" },
       { id: "results", label: "My Results", icon: "award" },
       { id: "topper-list", label: "Topper List", icon: "crown" },
       { id: "certificates", label: "My Certificates", icon: "badge-check" },
@@ -1248,7 +1249,7 @@
             return Boolean(exCls) && exCls === verifiedCls;
           });
         updateUnreadNotifBadge();
-        if (["dashboard", "exams", "timetable", "notifications"].includes(state.route)) renderStudentRoute();
+        if (["dashboard", "exams", "timetable", "exam-history", "notifications"].includes(state.route)) renderStudentRoute();
       }, "exams");
 
       safeOnSnapshot(collection(db, "questions"), (snap) => {
@@ -1283,7 +1284,7 @@
 
       safeOnSnapshot(query(collection(db, "exam_attempts"), where("studentUid", "==", state.user.uid)), (snap) => {
         state.attempts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        if (state.route === "dashboard" || state.route === "exams") renderStudentRoute();
+        if (["dashboard", "exams", "exam-history"].includes(state.route)) renderStudentRoute();
       }, "exam_attempts");
 
       state.resultsLoading = true;
@@ -1309,7 +1310,7 @@
         state.results = Array.from(dedup.values());
         state.resultsLoading = false;
         state.resultsError = "";
-        if (["dashboard", "results", "result-details", "performance"].includes(state.route)) renderStudentRoute();
+        if (["dashboard", "results", "result-details", "performance", "exam-history"].includes(state.route)) renderStudentRoute();
       }
 
       try {
@@ -1327,7 +1328,7 @@
             } catch (fbErr) {
               state.resultsLoading = false;
               state.resultsError = fbErr.message || err.message || "Unable to load results.";
-              if (["dashboard", "results", "result-details", "performance"].includes(state.route)) renderStudentRoute();
+              if (["dashboard", "results", "result-details", "performance", "exam-history"].includes(state.route)) renderStudentRoute();
             }
           }
         );
@@ -1457,6 +1458,7 @@
         case "profile": renderStudentProfile(vp); break;
         case "exams": renderExamCenter(vp); break;
         case "timetable": renderExamTimetableView(vp); break;
+        case "exam-history": renderAllExamHistoryView(vp); break;
         case "exam-instructions": renderExamInstructions(vp, state.routeParam); break;
         case "live-exam": renderLiveExamInterface(vp); break;
         case "exam-submitted": renderExamSubmittedPage(vp); break;
@@ -1808,6 +1810,156 @@
           <h2 class="text-base font-extrabold text-[#16A36A]">C. Completed Exams (${completedList.length})</h2>
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             ${completedList.length ? completedList.map((ex) => renderExamCardItem(ex, nowMs)).join("") : `<div class="col-span-full bg-white dark:bg-[#101B32] border rounded-2xl p-6 text-center text-xs text-[#64748B]">No completed exams yet for ${escapeHtml(verifiedCls)}.</div>`}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderAllExamHistoryView(vp) {
+      const verifiedCls = getVerifiedStudentClass();
+      if (!verifiedCls) {
+        vp.innerHTML = `<div class="bg-white dark:bg-[#101B32] border rounded-2xl p-8 text-center text-xs text-[#DC4545] font-bold">Registered Class missing. Please complete your profile.</div>`;
+        return;
+      }
+
+      const nowMs = Date.now();
+      const allScheduledExams = (state.exams || [])
+        .filter((exam) => normalizeStudentClass(exam.className) === verifiedCls)
+        .map((exam) => {
+          const life = getExamLifecycleState(exam, nowMs);
+          const myAttempts = (state.attempts || []).filter((attempt) => attempt.examId === exam.id);
+          const submittedAttempts = myAttempts.filter((attempt) =>
+            ["Submitted", "Completed"].includes(String(attempt.status || ""))
+          );
+          const inProgressAttempt = myAttempts.find((attempt) => attempt.status === "Attempting");
+          const publishedResult = (state.results || []).find((result) => result.examId === exam.id);
+
+          let attendanceLabel = "Not Held Yet";
+          let attendanceClass = "bg-blue-50 text-[#2563EB] dark:bg-blue-950/40 dark:text-blue-300";
+          let attendanceRank = 3;
+
+          if (life.phase === "Cancelled") {
+            attendanceLabel = "Cancelled";
+            attendanceClass = "bg-red-50 text-[#DC4545] dark:bg-red-950/40";
+            attendanceRank = 4;
+          } else if (submittedAttempts.length > 0 || publishedResult?.attendanceStatus === "PRESENT") {
+            attendanceLabel = "Attended";
+            attendanceClass = "bg-emerald-50 text-[#16A36A] dark:bg-emerald-950/40";
+            attendanceRank = 1;
+          } else if (inProgressAttempt) {
+            attendanceLabel = "In Progress";
+            attendanceClass = "bg-amber-50 text-[#B45309] dark:bg-amber-950/40";
+            attendanceRank = 0;
+          } else if (life.phase === "Completed") {
+            attendanceLabel = "Absent / Not Attended";
+            attendanceClass = "bg-red-50 text-[#DC4545] dark:bg-red-950/40";
+            attendanceRank = 2;
+          }
+
+          return {
+            exam,
+            life,
+            myAttempts,
+            submittedAttempts,
+            publishedResult,
+            attendanceLabel,
+            attendanceClass,
+            attendanceRank
+          };
+        })
+        .sort((a, b) => {
+          const aDate = parseExamDateTimeMs(a.exam.startDate, a.exam.startTime) ?? 0;
+          const bDate = parseExamDateTimeMs(b.exam.startDate, b.exam.startTime) ?? 0;
+          return bDate - aDate;
+        });
+
+      const attendedCount = allScheduledExams.filter((item) => item.attendanceLabel === "Attended").length;
+      const absentCount = allScheduledExams.filter((item) => item.attendanceLabel === "Absent / Not Attended").length;
+      const upcomingCount = allScheduledExams.filter((item) => ["Not Held Yet", "In Progress"].includes(item.attendanceLabel)).length;
+      const cancelledCount = allScheduledExams.filter((item) => item.attendanceLabel === "Cancelled").length;
+
+      const rows = allScheduledExams.map((item) => {
+        const exam = item.exam;
+        const result = item.publishedResult;
+        const submitted = item.submittedAttempts.length > 0;
+        const resultCell = result
+          ? (result.published === true || result.status === "Published" || result.status === "Completed"
+              ? `<span class="font-bold text-[#16A36A]">${Number(result.percentage ?? 0)}% • ${escapeHtml(result.resultStatus || "Published")}</span>`
+              : `<span class="text-[#64748B]">Submitted • Result pending</span>`)
+          : (submitted ? `<span class="text-[#64748B]">Result pending</span>` : `<span class="text-[#64748B]">—</span>`);
+        const action = result && (result.published === true || ["Published", "Completed"].includes(result.status))
+          ? `<button type="button" onclick="navigateStudent('result-details', '${result.id}')" class="px-3 py-1.5 rounded-lg bg-[#16A36A] text-white text-[11px] font-bold">View Result</button>`
+          : `<span class="text-[11px] text-[#64748B]">${submitted ? "Submitted" : "—"}</span>`;
+
+        return `
+          <tr class="border-b border-[#E2E8F0] dark:border-slate-800">
+            <td class="py-3 px-3 min-w-[180px]">
+              <div class="font-bold text-[#1E293B] dark:text-white">${escapeHtml(exam.title || "Untitled Exam")}</div>
+              <div class="text-[10px] text-[#64748B] mt-0.5">${escapeHtml(exam.subjectName || "General")}</div>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">${escapeHtml(exam.startDate || "—")}</td>
+            <td class="py-3 px-3 whitespace-nowrap">${escapeHtml(exam.startTime || "—")}</td>
+            <td class="py-3 px-3 whitespace-nowrap">
+              <span class="inline-flex px-2.5 py-1 rounded-full text-[10px] font-extrabold ${item.attendanceClass}">${item.attendanceLabel}</span>
+            </td>
+            <td class="py-3 px-3 whitespace-nowrap">${resultCell}</td>
+            <td class="py-3 px-3 whitespace-nowrap">${action}</td>
+          </tr>
+        `;
+      }).join("");
+
+      vp.innerHTML = `
+        <div class="space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h1 class="text-2xl font-extrabold">All Exam History</h1>
+              <p class="text-xs text-[#64748B] mt-1">Complete record of every exam scheduled for <strong>${escapeHtml(verifiedCls)}</strong>, including attended, missed, upcoming and cancelled exams.</p>
+            </div>
+            <button type="button" onclick="startAdminSyncedListeners(); renderStudentRoute()" class="px-4 py-2 rounded-xl border border-[#E2E8F0] dark:border-slate-700 text-xs font-bold">Refresh History</button>
+          </div>
+
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4">
+              <div class="text-[11px] text-[#64748B] font-semibold">Total Scheduled</div>
+              <div class="text-2xl font-extrabold mt-1">${allScheduledExams.length}</div>
+            </div>
+            <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4">
+              <div class="text-[11px] text-[#64748B] font-semibold">Attended</div>
+              <div class="text-2xl font-extrabold text-[#16A36A] mt-1">${attendedCount}</div>
+            </div>
+            <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4">
+              <div class="text-[11px] text-[#64748B] font-semibold">Absent / Not Attended</div>
+              <div class="text-2xl font-extrabold text-[#DC4545] mt-1">${absentCount}</div>
+            </div>
+            <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4">
+              <div class="text-[11px] text-[#64748B] font-semibold">Upcoming / In Progress</div>
+              <div class="text-2xl font-extrabold text-[#2563EB] mt-1">${upcomingCount}</div>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 sm:p-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+              <h2 class="font-extrabold text-sm">Complete Exam Record</h2>
+              <span class="text-[11px] text-[#64748B]">${cancelledCount} cancelled • ${allScheduledExams.length} total records</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs min-w-[720px]">
+                <thead>
+                  <tr class="text-[#64748B] uppercase border-b border-[#E2E8F0] dark:border-slate-800">
+                    <th class="py-3 px-3">Exam / Subject</th>
+                    <th class="py-3 px-3">Date</th>
+                    <th class="py-3 px-3">Start Time</th>
+                    <th class="py-3 px-3">Attendance</th>
+                    <th class="py-3 px-3">Result</th>
+                    <th class="py-3 px-3">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${rows || `<tr><td colspan="6" class="py-10 text-center text-[#64748B]">No scheduled exam history is available for ${escapeHtml(verifiedCls)} yet.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+            <p class="text-[10px] text-[#64748B] mt-4">Attendance is marked as Attended when an exam attempt has been submitted. An exam is marked Absent / Not Attended only after its scheduled end time has passed and no submission exists.</p>
           </div>
         </div>
       `;
