@@ -722,14 +722,44 @@
     }
 
     function showSuspendedAccountPopup() {
+      const profile = state.profile || {};
+      const reason = String(profile.suspensionReason || "Reason not provided");
+      const rawDate = profile.suspendedAt;
+      let suspensionDate = "Not recorded";
+      try {
+        const d = rawDate?.toDate ? rawDate.toDate() : rawDate ? new Date(rawDate) : null;
+        if (d && !Number.isNaN(d.getTime())) suspensionDate = d.toLocaleString();
+      } catch (_) {}
       const exactSuspensionHtml = `
-        <p class="font-semibold text-[#1E293B] dark:text-white">Your account has been temporarily suspended due to unusual activity or a violation of our platform policies.</p>
-        <p>As a result, access to your EXAMORA account has been restricted.</p>
-        <p>If you believe this action was taken by mistake, please contact the administration for further assistance.</p>
-        <p>Thank you for your understanding.</p>
-        <p class="font-extrabold text-[#101B32] dark:text-blue-300 pt-1">— EXAMORA Administration</p>
+        <p class="font-semibold text-[#1E293B] dark:text-white">Your EXAMORA student account is currently suspended. Academic features and examinations remain unavailable during the review.</p>
+        <p><strong>Suspension reason:</strong> ${escapeHtml(reason)}</p>
+        <p><strong>Suspension date:</strong> ${escapeHtml(suspensionDate)}</p>
+        <p>If you believe this action is incorrect, submit an Account Suspension Review Ticket below. The EXAMORA Support Executive will review your request.</p>
       `;
       showStatusGate("shield-ban", "Account Suspended", exactSuspensionHtml, true);
+      const gate = document.getElementById("status-gate-screen");
+      const card = gate?.querySelector(".max-w-lg");
+      let appeal = document.getElementById("suspended-appeal-panel");
+      if (appeal) appeal.remove();
+      appeal = document.createElement("div");
+      appeal.id = "suspended-appeal-panel";
+      appeal.className = "w-full mt-3 text-left rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900 p-4 space-y-3";
+      appeal.innerHTML = `
+        <div class="font-extrabold text-sm">Account Suspension Review</div>
+        <p class="text-xs text-slate-600 dark:text-slate-300">अपना Review Request भेजें। आपकी Suspension Reason और Date भी Ticket के साथ Support Executive को दिखाई जाएगी।</p>
+        <label class="block text-xs font-bold">अपनी अपील / Explain why your account should be reviewed
+          <textarea id="suspension-appeal-description" rows="4" maxlength="3000" minlength="10" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-xs" placeholder="अपनी बात साफ-साफ लिखें..."></textarea>
+        </label>
+        <button id="suspension-appeal-submit" type="button" onclick="window.examoraSubmitSuspensionAppeal()" class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white p-3 text-xs font-extrabold">Submit Review Request</button>
+        <div id="suspension-appeal-result" class="hidden rounded-xl p-3 text-xs"></div>
+      `;
+      if (card) {
+        const actions = card.querySelector(".pt-1.flex");
+        if (actions) card.insertBefore(appeal, actions);
+        else card.appendChild(appeal);
+      }
+      const oldContact = document.getElementById("gate-contact-admin-btn");
+      if (oldContact) oldContact.classList.add("hidden");
     }
 
     // Permission-safe profile loader: auto-assigns Student ID for any new Gmail login & enforces suspension strictly
@@ -1007,7 +1037,7 @@
       document.getElementById("gate-message").innerHTML = messageHtml;
       const contactBtn = document.getElementById("gate-contact-admin-btn");
       if (contactBtn) {
-        contactBtn.classList.toggle("hidden", !isSuspended);
+        contactBtn.classList.toggle("hidden", !isSuspended || document.getElementById("gate-title")?.textContent !== "Account Suspended");
       }
       showScreen("gate");
     }
@@ -3298,7 +3328,6 @@
       const langKey = "examora_support_language";
       let supportLang = localStorage.getItem(langKey) || "";
       let chatMessages = [];
-      let ticketCreated = false;
       const studentName = getGmailAccountName(state.user, state.profile);
       const addMessage = (text, who="bot") => {
         chatMessages.push({text,who});
@@ -3311,22 +3340,49 @@
           box.scrollTop = box.scrollHeight;
         }
       };
-      const greeting = () => supportLang === "hi" ? "नमस्ते! EXAMORA Support में आपका स्वागत है। आज मैं आपकी किस प्रकार सहायता कर सकता हूँ?" : "Hello! Welcome to EXAMORA Support. How can I help you today?";
+      const greeting = () => supportLang === "hi" ? "नमस्ते! EXAMORA Support में आपका स्वागत है। मैं आपकी सहायता करूँगा। सामान्य सवाल पूछें या नीचे से नया टिकट बनाएँ और पुराने टिकट का स्टेटस देखें।" : "Hello! Welcome to EXAMORA Support. Ask a general question, create a new ticket, or track an existing ticket below.";
       vp.innerHTML = `
         <div class="max-w-4xl space-y-5">
           <div class="flex flex-wrap items-start justify-between gap-3">
-            <div><h1 class="text-2xl font-extrabold">Customer Support</h1><p class="text-xs text-[#64748B] mt-1">Chat with the EXAMORA Support Assistant • सहायता चैट</p></div>
-            <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-[11px] font-bold text-emerald-600">Assistant Online</span></div>
+            <div><h1 class="text-2xl font-extrabold">Customer Support Center</h1><p class="text-xs text-[#64748B] mt-1">EXAMORA Support Assistant • सहायता केंद्र</p></div>
+            <div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-emerald-500"></span><span class="text-[11px] font-bold text-emerald-600">Support Online</span></div>
+          </div>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <button type="button" onclick="window.examoraSupportOpenTicket()" class="text-left bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 hover:border-blue-400 shadow-sm">
+              <div class="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center mb-3"><i data-lucide="ticket-plus" class="w-5 h-5"></i></div>
+              <div class="font-extrabold text-sm">नया Support Ticket बनाएँ</div><p class="text-[11px] text-[#64748B] mt-1">अपनी समस्या की Category और पूरी जानकारी देकर शिकायत दर्ज करें।</p>
+            </button>
+            <button type="button" onclick="window.examoraSupportOpenTrack()" class="text-left bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 hover:border-emerald-400 shadow-sm">
+              <div class="w-10 h-10 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center mb-3"><i data-lucide="search-check" class="w-5 h-5"></i></div>
+              <div class="font-extrabold text-sm">Ticket Status चेक करें</div><p class="text-[11px] text-[#64748B] mt-1">Ticket ID डालकर Progress, Support Executive का Reply और Remarks देखें।</p>
+            </button>
+          </div>
+          <div id="support-new-ticket-panel" class="hidden bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+            <div><h2 class="font-extrabold text-base">नया Support Ticket</h2><p class="text-[11px] text-[#64748B] mt-1">पहले बताइए आपकी समस्या किससे संबंधित है, फिर समस्या विस्तार से लिखिए।</p></div>
+            <label class="block text-xs font-bold">समस्या की Category / Issue Type
+              <select id="support-ticket-category" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-xs">
+                <option value="">Category चुनें</option><option>Login / Account</option><option>Exam / Exam Schedule</option><option>Question / Answer</option><option>Exam Submission</option><option>Result / Marks</option><option>Payment / Fee</option><option>Profile / Student Details</option><option>Technical Problem</option><option>Other</option>
+              </select>
+            </label>
+            <label class="block text-xs font-bold">आपकी समस्या क्या है? / Describe your issue
+              <textarea id="support-ticket-description" rows="4" maxlength="4000" placeholder="अपनी समस्या यहाँ साफ-साफ लिखें..." class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-xs"></textarea>
+            </label>
+            <div class="flex flex-wrap gap-2"><button id="support-ticket-submit" type="button" onclick="window.examoraSupportSubmitTicket()" class="px-4 py-2.5 rounded-xl bg-[#2563EB] text-white text-xs font-extrabold">Submit Ticket</button><button type="button" onclick="document.getElementById('support-new-ticket-panel').classList.add('hidden')" class="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-bold">Cancel</button></div>
+            <div id="support-ticket-success" class="hidden rounded-xl border border-emerald-300 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200 p-3 text-xs"></div>
+          </div>
+          <div id="support-track-panel" class="hidden bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+            <div><h2 class="font-extrabold text-base">Track Your Ticket</h2><p class="text-[11px] text-[#64748B] mt-1">अपनी Ticket ID डालें। केवल आपके खाते से जुड़ा टिकट दिखेगा।</p></div>
+            <div class="flex flex-col sm:flex-row gap-2"><input id="support-track-id" class="min-w-0 flex-1 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 p-3 text-xs" placeholder="अपनी Ticket ID डालें"/><button id="support-track-button" type="button" onclick="window.examoraSupportTrackTicket()" class="px-4 py-3 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">Check Status</button></div>
+            <div id="support-track-result" class="hidden"></div>
           </div>
           <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl overflow-hidden shadow-sm">
-            <div class="p-4 sm:p-5 bg-[#101B32] text-white flex items-center justify-between gap-3"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center"><i data-lucide="bot" class="w-5 h-5 text-blue-300"></i></div><div><div class="font-extrabold text-sm">EXAMORA AI Support Agent</div><div class="text-[10px] text-slate-300">Bilingual • Hindi / English</div></div></div><button type="button" onclick="window.examoraSupportChangeLanguage()" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold">Language / भाषा</button></div>
-            <div id="support-language-picker" class="p-4 border-b border-[#E2E8F0] dark:border-slate-800 ${supportLang ? "hidden" : ""}"><p class="text-sm font-extrabold mb-3">आप किस भाषा में बात करना पसंद करेंगे? / Which language are you comfortable with?</p><div class="flex gap-2"><button type="button" onclick="window.examoraSupportSetLanguage('hi')" class="flex-1 py-2.5 rounded-xl bg-[#2563EB] text-white text-xs font-bold">हिंदी</button><button type="button" onclick="window.examoraSupportSetLanguage('en')" class="flex-1 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-bold">English</button></div></div>
-            <div id="support-chat-messages" class="h-[360px] sm:h-[430px] overflow-y-auto p-4 flex flex-col gap-3 bg-white dark:bg-[#0B1221]"></div>
-            <div id="support-ticket-banner" class="hidden mx-4 mb-3 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 text-amber-800 dark:text-amber-200 text-xs"></div>
-            <form id="support-chat-form" class="p-3 sm:p-4 border-t border-[#E2E8F0] dark:border-slate-800 flex gap-2"><input id="support-chat-input" autocomplete="off" class="min-w-0 flex-1 px-3 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs outline-none focus:border-[#2563EB]" placeholder="Type your message... / अपना सवाल लिखें"/><button class="px-4 rounded-xl bg-[#2563EB] text-white text-xs font-extrabold" type="submit"><i data-lucide="send" class="w-4 h-4"></i></button></form>
-            <div class="px-4 pb-4 flex flex-wrap gap-2"><button type="button" onclick="window.examoraSupportQuick('exam')" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold">Exam help</button><button type="button" onclick="window.examoraSupportQuick('result')" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold">Results</button><button type="button" onclick="window.examoraSupportQuick('login')" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold">Login issue</button><button type="button" onclick="window.examoraSupportCreateTicket('Student requested human support')" class="px-3 py-2 rounded-lg bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 text-[10px] font-bold">Create Support Ticket</button></div>
+            <div class="p-4 sm:p-5 bg-[#101B32] text-white flex items-center justify-between gap-3"><div class="flex items-center gap-3"><div class="w-10 h-10 rounded-xl bg-blue-500/20 flex items-center justify-center"><i data-lucide="bot" class="w-5 h-5 text-blue-300"></i></div><div><div class="font-extrabold text-sm">EXAMORA Support Assistant</div><div class="text-[10px] text-slate-300">Hindi / English Support</div></div></div><button type="button" onclick="window.examoraSupportChangeLanguage()" class="px-3 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold">Language / भाषा</button></div>
+            <div id="support-language-picker" class="p-4 border-b border-[#E2E8F0] dark:border-slate-800 ${supportLang ? "hidden" : ""}"><p class="text-sm font-extrabold mb-3">आप किस भाषा में बात करना पसंद करेंगे? / Which language do you prefer?</p><div class="flex gap-2"><button type="button" onclick="window.examoraSupportSetLanguage('hi')" class="flex-1 py-2.5 rounded-xl bg-[#2563EB] text-white text-xs font-bold">हिंदी</button><button type="button" onclick="window.examoraSupportSetLanguage('en')" class="flex-1 py-2.5 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-bold">English</button></div></div>
+            <div id="support-chat-messages" class="h-[300px] sm:h-[360px] overflow-y-auto p-4 flex flex-col gap-3 bg-white dark:bg-[#0B1221]"></div>
+            <form id="support-chat-form" class="p-3 sm:p-4 border-t border-[#E2E8F0] dark:border-slate-800 flex gap-2"><input id="support-chat-input" autocomplete="off" class="min-w-0 flex-1 px-3 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs outline-none focus:border-[#2563EB]" placeholder="अपना सवाल लिखें... / Type your question..."/><button class="px-4 rounded-xl bg-[#2563EB] text-white text-xs font-extrabold" type="submit"><i data-lucide="send" class="w-4 h-4"></i></button></form>
+            <div class="px-4 pb-4 flex flex-wrap gap-2"><button type="button" onclick="window.examoraSupportQuick('exam')" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold">Exam help</button><button type="button" onclick="window.examoraSupportQuick('result')" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold">Results</button><button type="button" onclick="window.examoraSupportQuick('login')" class="px-3 py-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-[10px] font-bold">Login issue</button></div>
           </div>
-          <p class="text-[10px] text-[#64748B]">For serious issues, the assistant can raise a ticket for the Administrator. Do not share passwords, OTPs, UPI PINs or card PINs in chat. Support email: <strong>${escapeHtml(state.settings.contactEmail)}</strong></p>
+          <p class="text-[10px] text-[#64748B]">Ticket पर जवाब EXAMORA Support Executive की ओर से मिलेगा। कृपया Password, OTP, UPI PIN या Card PIN साझा न करें। Support email: <strong>${escapeHtml(state.settings.contactEmail)}</strong></p>
         </div>`;
       lucide.createIcons();
       if (supportLang) addMessage(greeting());
@@ -3337,34 +3393,133 @@
         document.getElementById("support-language-picker")?.classList.add("hidden");
         if (!chatMessages.length) addMessage(greeting());
       };
-      window.examoraSupportChangeLanguage = () => {
-        document.getElementById("support-language-picker")?.classList.toggle("hidden");
-      };
+      window.examoraSupportChangeLanguage = () => document.getElementById("support-language-picker")?.classList.toggle("hidden");
       window.examoraSupportQuick = (topic) => {
-        const msg = topic === "exam" ? "exam start" : topic === "result" ? "result" : "login";
-        document.getElementById("support-chat-input").value = msg;
+        const input = document.getElementById("support-chat-input");
+        if (!input) return;
+        input.value = topic === "exam" ? "exam start" : topic === "result" ? "result" : "login";
         document.getElementById("support-chat-form").requestSubmit();
       };
-      window.examoraSupportCreateTicket = async (reason) => {
-        if (ticketCreated) return;
-        if (!state.user) { addMessage("Please sign in again before creating a ticket."); return; }
-        const banner = document.getElementById("support-ticket-banner");
+      window.examoraSupportOpenTicket = () => {
+        document.getElementById("support-new-ticket-panel")?.classList.remove("hidden");
+        document.getElementById("support-track-panel")?.classList.add("hidden");
+        addMessage(supportLang === "en" ? "I will help you register a ticket. First select the issue category, then describe the problem clearly." : "मैं आपका टिकट दर्ज करने में मदद करूँगा। पहले समस्या की Category चुनिए, फिर अपनी समस्या विस्तार से लिखिए।");
+        document.getElementById("support-new-ticket-panel")?.scrollIntoView({behavior:"smooth",block:"center"});
+      };
+      window.examoraSupportOpenTrack = () => {
+        document.getElementById("support-track-panel")?.classList.remove("hidden");
+        document.getElementById("support-new-ticket-panel")?.classList.add("hidden");
+        document.getElementById("support-track-panel")?.scrollIntoView({behavior:"smooth",block:"center"});
+      };
+      window.examoraSupportSubmitTicket = async () => {
+        if (!state.user || !state.profile) { addMessage("कृपया दोबारा Student Account में Login करें।"); return; }
+        const category = document.getElementById("support-ticket-category")?.value || "";
+        const description = (document.getElementById("support-ticket-description")?.value || "").trim();
+        const btn = document.getElementById("support-ticket-submit");
+        if (!category) { addMessage("कृपया पहले समस्या की Category चुनें।"); return; }
+        if (description.length < 10) { addMessage("कृपया समस्या कम-से-कम 10 अक्षरों में स्पष्ट लिखें।"); return; }
+        if (btn) { btn.disabled = true; btn.textContent = "Submitting..."; }
         try {
+          const ticketNo = "EXM-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
           const ticketRef = await addDoc(collection(db, "support_tickets"), {
-            ticketType: "STUDENT_SUPPORT", subject: String(reason || "Student support request").slice(0,160),
-            description: chatMessages.map(m => `${m.who}: ${m.text}`).join("\n").slice(0,12000),
-            chatHistory: chatMessages.slice(-40), priority: "High", status: "Open",
+            ticketType: "STUDENT_SUPPORT", ticketNo, category,
+            subject: category, description,
+            chatHistory: chatMessages.slice(-40), priority: "Normal", status: "Open",
             studentUid: state.user.uid, studentId: state.profile?.studentId || state.user.uid,
             studentName, studentEmail: state.user.email || "", studentClass: state.profile?.className || "",
             studentRollNumber: state.profile?.rollNumber || "", language: supportLang || "hi",
-            source: "student_chatbot", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+            source: "student_support_center", createdAt: serverTimestamp(), updatedAt: serverTimestamp()
           });
-          ticketCreated = true;
-          if (banner) { banner.classList.remove("hidden"); banner.textContent = `Ticket created successfully. Ticket ID: ${ticketRef.id}. The Administrator can now review your request.`; }
-          addMessage(supportLang === "en" ? `Your support ticket has been created. Ticket ID: ${ticketRef.id}. Please keep this ID for reference.` : `आपका support ticket बन गया है। Ticket ID: ${ticketRef.id}। कृपया इस ID को संभालकर रखें।`);
+          const success = document.getElementById("support-ticket-success");
+          if (success) {
+            success.classList.remove("hidden");
+            success.innerHTML = `<strong>Ticket Successfully Registered!</strong><br/>Ticket ID: <strong>${escapeHtml(ticketNo)}</strong><br/>इसे संभालकर रखें। इसी ID से आप Ticket Status चेक कर सकते हैं।`;
+          }
+          addMessage(supportLang === "en" ? `Your ticket has been successfully registered. Your unique Ticket ID is ${ticketNo}. You can track its status using this ID.` : `आपका टिकट सफलतापूर्वक रजिस्टर हो चुका है। आपकी Unique Ticket ID है ${ticketNo}। इस ID से आप कभी भी टिकट का Status चेक कर सकते हैं।`);
+          document.getElementById("support-ticket-description").value = "";
+          document.getElementById("support-ticket-category").value = "";
         } catch (err) {
           console.error("Support ticket error:", err);
-          addMessage(supportLang === "en" ? "I could not submit the ticket because Firestore denied the request or the connection failed. Please contact the Administrator." : "Firestore permission या internet समस्या के कारण ticket submit नहीं हो सका। कृपया Administrator से संपर्क करें।");
+          addMessage(supportLang === "en" ? "Ticket could not be registered. Please check your internet connection or contact EXAMORA Support." : "टिकट रजिस्टर नहीं हो सका। कृपया Internet Connection जाँचें या EXAMORA Support से संपर्क करें।");
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = "Submit Ticket"; }
+        }
+      };
+      window.examoraSubmitSuspensionAppeal = async () => {
+        if (!state.user || !state.profile) return;
+        const descriptionEl = document.getElementById("suspension-appeal-description");
+        const result = document.getElementById("suspension-appeal-result");
+        const btn = document.getElementById("suspension-appeal-submit");
+        const description = String(descriptionEl?.value || "").trim();
+        if (description.length < 10) {
+          if (result) { result.className = "rounded-xl p-3 text-xs bg-amber-100 text-amber-900"; result.textContent = "कृपया Review Request कम-से-कम 10 अक्षरों में लिखें।"; }
+          return;
+        }
+        if (btn) { btn.disabled = true; btn.textContent = "Submitting Review..."; }
+        try {
+          const profile = state.profile;
+          const rawDate = profile.suspendedAt;
+          let suspensionDateText = "Not recorded";
+          try {
+            const d = rawDate?.toDate ? rawDate.toDate() : rawDate ? new Date(rawDate) : null;
+            if (d && !Number.isNaN(d.getTime())) suspensionDateText = d.toISOString();
+          } catch (_) {}
+          const ticketNo = "EXM-REV-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
+          await addDoc(collection(db, "support_tickets"), {
+            ticketType: "ACCOUNT_SUSPENSION_APPEAL", ticketNo,
+            category: "Account Suspension Appeal", subject: "Account Suspension Review",
+            description,
+            suspensionReason: String(profile.suspensionReason || "Reason not provided"),
+            suspensionDateText,
+            suspendedAt: rawDate || null,
+            isSuspensionAppeal: true,
+            priority: "High", status: "Open",
+            studentUid: state.user.uid, studentId: profile.studentId || state.user.uid,
+            studentName: profile.name || profile.fullName || getGmailAccountName(state.user, profile),
+            studentEmail: state.user.email || "", studentClass: profile.className || "",
+            className: profile.className || "", studentRollNumber: profile.rollNumber || "",
+            language: "hi", source: "suspended_account_gate",
+            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
+          });
+          if (result) {
+            result.className = "rounded-xl p-3 text-xs bg-emerald-100 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200";
+            result.innerHTML = `<strong>आपकी Review Request सफलतापूर्वक दर्ज हो गई है।</strong><br/>Ticket ID: <strong>${escapeHtml(ticketNo)}</strong><br/>EXAMORA Support Executive आपके मामले की जाँच करेंगे। इस Ticket ID को संभालकर रखें।`;
+          }
+          if (descriptionEl) descriptionEl.value = "";
+          if (btn) btn.textContent = "Review Request Submitted";
+        } catch (err) {
+          console.error("Suspension appeal ticket error:", err);
+          if (result) { result.className = "rounded-xl p-3 text-xs bg-red-100 text-red-900"; result.textContent = "Review Request जमा नहीं हो सकी। Internet Connection और Firestore Rules जाँचें, फिर दोबारा कोशिश करें।"; }
+          if (btn) { btn.disabled = false; btn.textContent = "Submit Review Request"; }
+        }
+      };
+      window.examoraSupportTrackTicket = async () => {
+        const ticketNo = (document.getElementById("support-track-id")?.value || "").trim();
+        const result = document.getElementById("support-track-result");
+        const btn = document.getElementById("support-track-button");
+        if (!ticketNo || !state.user) { if (result) { result.classList.remove("hidden"); result.textContent = "कृपया Ticket ID डालें और Login रहें।"; } return; }
+        if (btn) { btn.disabled = true; btn.textContent = "Checking..."; }
+        try {
+          const snap = await getDocs(query(collection(db, "support_tickets"), where("ticketNo", "==", ticketNo), where("studentUid", "==", state.user.uid)));
+          if (!snap.empty) {
+            const t = snap.docs[0].data();
+            const status = t.status || "Open";
+            const statusText = ({Open:"Open / नई शिकायत", "In Progress":"In Progress / काम जारी है", Resolved:"Resolved / समाधान हो गया", Closed:"Closed / टिकट बंद"})[status] || status;
+            const executiveReply = t.adminReply || (Array.isArray(t.chatHistory) ? [...t.chatHistory].reverse().find(m => m.who === "admin" || m.who === "support")?.text : "") || "अभी Support Executive का कोई Reply नहीं आया है।";
+            const remarks = t.resolutionNote || t.remarks || "अभी कोई अतिरिक्त Remark नहीं दिया गया है।";
+            if (result) {
+              result.classList.remove("hidden");
+              result.innerHTML = `<div class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-2 text-xs"><div class="font-extrabold">Ticket ID: ${escapeHtml(t.ticketNo || ticketNo)}</div><div><strong>Status:</strong> ${escapeHtml(statusText)}</div><div><strong>Category:</strong> ${escapeHtml(t.category || t.subject || "Support")}</div><div><strong>Support Executive Reply:</strong><p class="mt-1 whitespace-pre-wrap">${escapeHtml(executiveReply)}</p></div><div><strong>Remarks:</strong><p class="mt-1 whitespace-pre-wrap">${escapeHtml(remarks)}</p></div><div class="text-[10px] text-slate-500">यह जानकारी आपके Ticket Record से दिखाई गई है।</div></div>`;
+            }
+          } else if (result) {
+            result.classList.remove("hidden");
+            result.textContent = "यह Ticket ID आपके Student Account में नहीं मिली। कृपया सही ID जाँचें।";
+          }
+        } catch (err) {
+          console.error("Ticket tracking error:", err);
+          if (result) { result.classList.remove("hidden"); result.textContent = "Ticket Status अभी प्राप्त नहीं हो सका। कृपया थोड़ी देर बाद फिर कोशिश करें।"; }
+        } finally {
+          if (btn) { btn.disabled = false; btn.textContent = "Check Status"; }
         }
       };
       document.getElementById("support-chat-form").addEventListener("submit", (e) => {
@@ -3380,17 +3535,13 @@
         input.value = "";
         addMessage(message, "user");
         const lower = message.toLowerCase();
-        const severe = ["account hacked","hacked","security breach","data leak","payment fraud","fraud","wrongly suspended","exam submitted but missing","lost my exam","serious complaint","urgent complaint","अकाउंट हैक","हैक हो गया","डेटा लीक","पेमेंट धोखाधड़ी","धोखाधड़ी","गंभीर शिकायत","परीक्षा गायब","परीक्षा सबमिट लेकिन"];
-        const explicitTicket = ["human support","talk to human","talk to admin","create ticket","raise ticket","complaint","एडमिन से बात","इंसान से बात","टिकट बनाओ","शिकायत","गंभीर समस्या"].some(k => lower.includes(k));
+        const explicitTicket = ["create ticket","raise ticket","complaint","ticket बनाओ","टिकट बनाओ","शिकायत दर्ज","ticket status","टिकट स्टेटस"].some(k => lower.includes(k));
         const hit = EXAMORA_SUPPORT_FAQ.map((item, i) => ({item, i, score:item.k.reduce((n,k)=>n+(lower.includes(k)?Math.max(2,k.length):0),0)})).sort((a,b)=>b.score-a.score)[0];
-        const answer = hit && hit.score > 0 ? (supportLang === "en" ? hit.item.en : hit.item.hi) : (supportLang === "en" ? "I couldn't confidently match that question to the help guide. Please rephrase it, or choose Create Support Ticket so the Administrator can review it." : "मैं इस सवाल को help guide से ठीक से match नहीं कर पाया। कृपया दूसरे शब्दों में पूछें या Administrator से सहायता के लिए Create Support Ticket चुनें।");
+        const answer = hit && hit.score > 0 ? (supportLang === "en" ? hit.item.en : hit.item.hi) : (supportLang === "en" ? "I couldn't confidently match that question to the help guide. You can create a support ticket or track an existing ticket using the options above." : "मैं इस सवाल का सही जवाब Help Guide में नहीं ढूँढ पाया। आप ऊपर दिए विकल्प से नया Support Ticket बना सकते हैं या पुराने टिकट का Status देख सकते हैं।");
         addMessage(answer);
-        if (severe.some(k => lower.includes(k))) {
-          addMessage(supportLang === "en" ? "This appears to need Administrator attention. I am creating a high-priority support ticket." : "इस समस्या के लिए Administrator की सहायता जरूरी लगती है। मैं high-priority support ticket बना रहा हूँ।");
-          window.examoraSupportCreateTicket(message);
-        } else if (explicitTicket) {
-          addMessage(supportLang === "en" ? "I can forward this to the Administrator as a support ticket." : "मैं इसे Administrator तक support ticket के रूप में पहुँचा सकता हूँ।");
-          window.examoraSupportCreateTicket(message);
+        if (explicitTicket) {
+          if (lower.includes("status") || lower.includes("स्टेटस")) window.examoraSupportOpenTrack();
+          else window.examoraSupportOpenTicket();
         }
       });
     }
