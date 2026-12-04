@@ -2431,31 +2431,56 @@
         let correctCount = 0;
         let incorrectCount = 0;
         let unansweredCount = 0;
+        const answerSheetSnapshot = [];
 
-        for (const q of state.activeQuestions) {
+        for (let questionIndex = 0; questionIndex < state.activeQuestions.length; questionIndex++) {
+          const q = state.activeQuestions[questionIndex];
           const studentAns = state.answers[q.id];
           const isBlank = !studentAns || (Array.isArray(studentAns) && studentAns.length === 0) || String(studentAns).trim() === "";
-          if (isBlank) {
-            unansweredCount++;
-            continue;
-          }
-          attemptedCount++;
           const qSnap = await getDoc(doc(db, "questions", q.id));
-          const realKey = qSnap.exists() ? qSnap.data().correctAnswer : null;
+          const fullQuestion = qSnap.exists() ? qSnap.data() : {};
+          const realKey = fullQuestion.correctAnswer ?? null;
           const normalizedStudent = Array.isArray(studentAns)
             ? [...studentAns].map((x) => String(x).trim().toLowerCase()).sort().join(",")
-            : String(studentAns).trim().toLowerCase();
-          const normalizedKey = String(realKey || "").trim().toLowerCase();
+            : String(studentAns ?? "").trim().toLowerCase();
+          const normalizedKey = Array.isArray(realKey)
+            ? [...realKey].map((x) => String(x).trim().toLowerCase()).sort().join(",")
+            : String(realKey ?? "").trim().toLowerCase();
+          const isCorrect = !isBlank && !!normalizedKey && normalizedStudent === normalizedKey;
+          const questionMarks = Number(q.marks || 1);
+          const questionNegativeMarks = Math.max(0, Number(q.negativeMarks || 0));
+          let awardedMarks = 0;
 
-          if (normalizedKey && normalizedStudent === normalizedKey) {
-            rawObtainedMarks += Number(q.marks || 1);
-            correctCount++;
+          if (isBlank) {
+            unansweredCount++;
           } else {
-            const neg = Math.max(0, Number(q.negativeMarks || 0));
-            rawObtainedMarks -= neg;
-            negativeMarksTotal += neg;
-            incorrectCount++;
+            attemptedCount++;
+            if (isCorrect) {
+              rawObtainedMarks += questionMarks;
+              awardedMarks = questionMarks;
+              correctCount++;
+            } else {
+              rawObtainedMarks -= questionNegativeMarks;
+              awardedMarks = -questionNegativeMarks;
+              negativeMarksTotal += questionNegativeMarks;
+              incorrectCount++;
+            }
           }
+
+          answerSheetSnapshot.push({
+            questionNumber: questionIndex + 1,
+            questionId: q.id,
+            questionText: q.questionText || fullQuestion.questionText || "Question",
+            questionType: q.questionType || fullQuestion.questionType || "MCQ",
+            options: Array.isArray(q.options) ? q.options : (Array.isArray(fullQuestion.options) ? fullQuestion.options : []),
+            selectedAnswer: isBlank ? null : studentAns,
+            correctAnswer: realKey,
+            status: isBlank ? "UNANSWERED" : (isCorrect ? "CORRECT" : "INCORRECT"),
+            marks: questionMarks,
+            negativeMarks: questionNegativeMarks,
+            awardedMarks,
+            explanation: fullQuestion.explanation || fullQuestion.solution || fullQuestion.answerExplanation || fullQuestion.description || ""
+          });
         }
 
         const maximumMarks = Number(exam.totalMarks || state.activeQuestions.reduce((s, q) => s + Number(q.marks || 1), 0));
@@ -2491,6 +2516,8 @@
             correctAnswers: correctCount,
             incorrectAnswers: incorrectCount,
             unansweredQuestions: unansweredCount,
+            answerSheet: answerSheetSnapshot,
+            answerSheetVersion: 1,
             maximumMarks,
             totalMarks: maximumMarks,
             obtainedMarks: finalObtainedMarks,
@@ -2645,6 +2672,28 @@
             <div class="p-3 rounded-xl bg-[#F4F7FC] dark:bg-slate-900"><div class="text-[#64748B]">Result Status</div><div class="mt-1">${statusBadge(passed ? "PASS" : "FAIL")}</div></div>
           </div>
 
+          <section class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div><h2 class="text-lg font-extrabold">📝 Detailed Answer Sheet</h2><p class="text-[11px] text-[#64748B]">Question-wise review is available only after the result is officially published.</p></div>
+              <span class="px-3 py-1 rounded-full bg-blue-50 text-blue-700 font-bold">${Array.isArray(r.answerSheet) ? r.answerSheet.length : 0} Questions</span>
+            </div>
+            ${Array.isArray(r.answerSheet) && r.answerSheet.length ? r.answerSheet.map((q) => {
+              const status = String(q.status || "UNANSWERED").toUpperCase();
+              const good = status === "CORRECT";
+              const blank = status === "UNANSWERED";
+              const answerText = (value) => Array.isArray(value) ? value.join(", ") : (value === null || value === undefined || value === "" ? "Not answered" : String(value));
+              const optionText = (value) => {
+                const found = (q.options || []).find((o) => String(typeof o === "object" ? (o.value ?? o.id ?? o.text ?? o.label) : o) === String(value));
+                return found ? (typeof found === "object" ? (found.text || found.label || found.value || found.id) : found) : answerText(value);
+              };
+              return `<article class="rounded-xl border ${good ? 'border-emerald-200 dark:border-emerald-900' : blank ? 'border-amber-200 dark:border-amber-900' : 'border-red-200 dark:border-red-900'} p-4 space-y-2">
+                <div class="flex flex-wrap justify-between gap-2"><strong>Q${Number(q.questionNumber || 0)}. ${escapeHtml(q.questionText || 'Question')}</strong><span class="px-2 py-1 rounded-full text-[10px] font-extrabold ${good ? 'bg-emerald-100 text-emerald-700' : blank ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700'}">${good ? '✓ CORRECT' : blank ? '— UNANSWERED' : '✕ INCORRECT'}</span></div>
+                ${(q.options || []).length ? `<div class="grid gap-1">${q.options.map((o,i) => { const val = typeof o === 'object' ? (o.value ?? o.id ?? o.text ?? o.label) : o; const label = typeof o === 'object' ? (o.text || o.label || o.value || o.id) : o; const chosen = Array.isArray(q.selectedAnswer) ? q.selectedAnswer.map(String).includes(String(val)) : String(q.selectedAnswer ?? '') === String(val); const correct = Array.isArray(q.correctAnswer) ? q.correctAnswer.map(String).includes(String(val)) : String(q.correctAnswer ?? '') === String(val); return `<div class="rounded-lg px-3 py-2 ${correct ? 'bg-emerald-50 text-emerald-800' : chosen ? 'bg-red-50 text-red-800' : 'bg-slate-50 dark:bg-slate-800'}">${String.fromCharCode(65+i)}. ${escapeHtml(label)} ${correct ? '✓ Correct answer' : chosen ? '• Your answer' : ''}</div>`; }).join('')}</div>` : ''}
+                <div class="text-[11px] space-y-1"><div><strong>Your answer:</strong> ${escapeHtml(answerText(q.selectedAnswer))}</div><div class="text-emerald-700 dark:text-emerald-300"><strong>Correct answer:</strong> ${escapeHtml(answerText(q.correctAnswer))}</div><div><strong>Marks:</strong> ${Number(q.awardedMarks || 0)} / ${Number(q.marks || 0)} ${!good && !blank && Number(q.negativeMarks || 0) > 0 ? `(Negative: -${Number(q.negativeMarks)})` : ''}</div>${q.explanation ? `<div class="mt-2 rounded-lg bg-blue-50 dark:bg-blue-950/30 p-3"><strong>Explanation:</strong> ${escapeHtml(q.explanation)}</div>` : ''}</div>
+              </article>`;
+            }).join('') : `<div class="rounded-xl border border-dashed p-4 text-center text-[#64748B]">इस परीक्षा का question-wise snapshot उपलब्ध नहीं है। यह सुविधा इस अपडेट के बाद दिए गए exams के published results में उपलब्ध होगी।</div>`}
+          </section>
+
           <div class="p-4 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 flex flex-wrap items-end justify-between gap-4">
             <div class="space-y-1">
               <div><strong>Student Name:</strong> ${escapeHtml(getGmailAccountName(state.user, state.profile))}</div>
@@ -2658,6 +2707,42 @@
           </div>
         </div>
       `;
+      if (r.published === true) showFirstPublishedResultCelebration(r, passed);
+    }
+
+    function showFirstPublishedResultCelebration(result, passed) {
+      const key = `examora_result_seen_${String(result.id).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+      try { if (localStorage.getItem(key) === "1") return; localStorage.setItem(key, "1"); } catch {}
+      const overlay = document.createElement("div");
+      overlay.id = "examora-result-celebration";
+      overlay.className = "fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md";
+      overlay.innerHTML = `<div class="relative overflow-hidden w-full max-w-md rounded-[28px] border border-white/20 bg-gradient-to-br ${passed ? 'from-indigo-950 via-blue-900 to-emerald-900' : 'from-slate-900 via-slate-800 to-amber-950'} text-white shadow-2xl p-7 text-center">
+        <div class="absolute -top-16 -right-12 w-44 h-44 rounded-full bg-white/10 blur-2xl"></div><div class="relative text-6xl mb-3">${passed ? '🏆' : '🌱'}</div>
+        <div class="relative text-xs uppercase tracking-[.28em] text-amber-200 font-bold">EXAMORA • RESULT UNLOCKED</div>
+        <h2 class="relative text-3xl font-black mt-2">${passed ? 'Congratulations!' : 'Keep Going!'}</h2>
+        <p class="relative text-sm text-blue-100 mt-2">${passed ? 'Your hard work has brought you another achievement.' : 'Every result is a step towards improvement. Learn, practise and come back stronger.'}</p>
+        <div class="relative my-6 rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-xs text-blue-100">${escapeHtml(result.examName || 'Examination')}</div><div class="text-5xl font-black mt-1">${Number(result.percentage || 0)}<span class="text-2xl">%</span></div><div class="text-sm mt-1">${escapeHtml(result.resultStatus || (passed ? 'PASS' : 'FAIL'))} • ${escapeHtml(String(result.obtainedMarks ?? 0))} / ${escapeHtml(String(result.totalMarks ?? 0))} marks</div></div>
+        <div class="relative flex flex-col sm:flex-row gap-2"><button id="examora-celebration-sound" type="button" class="flex-1 rounded-xl bg-white/15 border border-white/25 px-4 py-3 text-sm font-bold">🔊 Enable Celebration Sound</button><button id="examora-celebration-close" type="button" class="flex-1 rounded-xl bg-white text-slate-900 px-4 py-3 text-sm font-extrabold">View My Result</button></div>
+        <p class="relative text-[10px] text-blue-200 mt-3">This message appears only once for this published result.</p>
+      </div>`;
+      document.body.appendChild(overlay);
+      const close = () => overlay.remove();
+      overlay.querySelector('#examora-celebration-close')?.addEventListener('click', close);
+      overlay.querySelector('#examora-celebration-sound')?.addEventListener('click', () => {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) throw new Error('Audio unavailable');
+          const ctx = new AudioCtx();
+          [523.25,659.25,783.99,1046.5].forEach((freq,i) => { const osc=ctx.createOscillator(); const gain=ctx.createGain(); osc.type='sine'; osc.frequency.value=freq; gain.gain.setValueAtTime(0.0001,ctx.currentTime+i*.16); gain.gain.exponentialRampToValueAtTime(.12,ctx.currentTime+i*.16+.04); gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+i*.16+.28); osc.connect(gain); gain.connect(ctx.destination); osc.start(ctx.currentTime+i*.16); osc.stop(ctx.currentTime+i*.16+.3); });
+          overlay.querySelector('#examora-celebration-sound').textContent = '✓ Sound Played';
+        } catch { overlay.querySelector('#examora-celebration-sound').textContent = 'Sound unavailable on this device'; }
+      });
+      if (passed) {
+        const canvas=document.createElement('canvas'); canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:100000'; overlay.appendChild(canvas);
+        const ctx=canvas.getContext('2d'); const resize=()=>{canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;}; resize();
+        const bits=Array.from({length:110},()=>({x:Math.random()*canvas.width,y:-Math.random()*canvas.height*.7,vx:(Math.random()-.5)*2.8,vy:2+Math.random()*4,size:3+Math.random()*5,rot:Math.random()*6,spin:(Math.random()-.5)*.18,hue:Math.floor(Math.random()*360)}));
+        let frame=0; const draw=()=>{ctx.clearRect(0,0,canvas.width,canvas.height);bits.forEach(b=>{b.x+=b.vx;b.y+=b.vy;b.rot+=b.spin;ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rot);ctx.fillStyle=`hsl(${b.hue} 90% 62%)`;ctx.fillRect(-b.size,-b.size/2,b.size*2,b.size);ctx.restore();}); if(++frame<180 && document.body.contains(overlay)) requestAnimationFrame(draw);}; draw();
+      }
     }
 
     function formatRemaining24hWindow(expiresAtMs, nowMs = Date.now()) {
@@ -3837,8 +3922,30 @@
       pdf.setTextColor(100, 116, 139);
       pdf.text(`EXAMORA Official Portal • Verification URL: ${verifyUrl}`, 18, 178);
 
+      // Add the published question-wise answer review to the same downloadable PDF.
+      if (Array.isArray(r.answerSheet) && r.answerSheet.length) {
+        const answerText = (v) => Array.isArray(v) ? v.join(", ") : (v === null || v === undefined || v === "" ? "Not answered" : String(v));
+        let y = 22;
+        const addAnswerPage = () => { pdf.addPage("a4", "portrait"); pdf.setFillColor(16,27,50); pdf.rect(0,0,210,18,"F"); pdf.setFont("helvetica","bold"); pdf.setFontSize(12); pdf.setTextColor(255,255,255); pdf.text("EXAMORA — DETAILED ANSWER SHEET", 12, 12); y=28; };
+        addAnswerPage();
+        pdf.setFont("helvetica","normal"); pdf.setFontSize(8); pdf.setTextColor(60,70,85);
+        pdf.text(pdf.splitTextToSize(`${studentName} | ${examName} | ${percentage}% | ${resultStatus}`, 185), 12, y); y+=10;
+        r.answerSheet.forEach((q) => {
+          const status = String(q.status || "UNANSWERED");
+          const lines = pdf.splitTextToSize(`Q${q.questionNumber}. ${q.questionText || "Question"}
+Your answer: ${answerText(q.selectedAnswer)}
+Correct answer: ${answerText(q.correctAnswer)}
+Status: ${status} | Marks: ${q.awardedMarks ?? 0}/${q.marks ?? 0} | Negative marks: ${q.negativeMarks ?? 0}${q.explanation ? `
+Explanation: ${q.explanation}` : ""}`, 184);
+          const needed = lines.length * 4 + 8;
+          if (y + needed > 282) addAnswerPage();
+          pdf.setDrawColor(210,220,232); pdf.roundedRect(10,y-5,190,needed,2,2,"S");
+          pdf.setFont("helvetica", status === "CORRECT" ? "bold" : "normal"); pdf.setFontSize(8); pdf.setTextColor(status === "CORRECT" ? 22 : status === "INCORRECT" ? 190 : 150, status === "CORRECT" ? 130 : 55, status === "CORRECT" ? 74 : 55);
+          pdf.text(lines, 14, y); y += needed + 5;
+        });
+      }
       pdf.save(`Examora_Result_${uniqueResultId}.pdf`);
-      showToast("Professional Result PDF downloaded.", "success");
+      showToast("Result PDF with detailed answer sheet downloaded.", "success");
     };
 
     window.previewStudentCertificateModal = async (certDocId) => {
