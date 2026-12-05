@@ -83,6 +83,28 @@
     .examora-spinner {
       animation: spinFast 0.78s linear infinite;
     }
+
+    .examora-loader-backdrop{background:rgba(5,13,30,.76);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);animation:examoraFadeIn .22s ease both}
+    .examora-loader-card{background:linear-gradient(145deg,rgba(255,255,255,.98),rgba(239,246,255,.96));border:1px solid rgba(148,163,184,.28);box-shadow:0 28px 90px rgba(2,8,23,.32),inset 0 1px rgba(255,255,255,.9);animation:examoraLoaderEnter .42s cubic-bezier(.2,.8,.2,1) both}
+    .dark .examora-loader-card{background:linear-gradient(145deg,#14213c,#0c172c);border-color:rgba(96,165,250,.2);box-shadow:0 28px 90px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.06)}
+    .examora-loader-brand{width:48px;height:48px;border-radius:16px;padding:3px;background:linear-gradient(135deg,#60a5fa,#2563eb 55%,#7c3aed);box-shadow:0 8px 24px rgba(37,99,235,.28)}
+    .examora-loader-mark{display:grid;place-items:center;width:100%;height:100%;border-radius:13px;background:#fff;color:#1d4ed8;font-size:25px;font-weight:1000;font-style:italic}
+    .examora-loader-orbit{position:relative;width:76px;height:76px;border:1px solid rgba(59,130,246,.2);border-radius:50%;display:grid;place-items:center;animation:examoraOrbitSpin 5s linear infinite}
+    .examora-loader-orbit:before,.examora-loader-orbit:after{content:"";position:absolute;border:1px solid rgba(59,130,246,.22);border-radius:50%;inset:9px}
+    .examora-loader-orbit:after{inset:19px;border-color:rgba(124,58,237,.25)}
+    .examora-loader-orbit span{position:absolute;width:7px;height:7px;border-radius:50%;background:#3b82f6;top:2px;left:34px;box-shadow:0 0 12px #60a5fa}
+    .examora-loader-orbit span:nth-child(2){background:#8b5cf6;top:auto;left:auto;right:7px;bottom:12px;animation:examoraPulse 1.2s ease-in-out infinite}
+    .examora-loader-orbit span:nth-child(3){background:#06b6d4;top:15px;left:auto;right:8px;width:5px;height:5px}
+    .examora-loader-orbit b{font-size:24px;color:#2563eb;animation:examoraPulse 1.4s ease-in-out infinite}
+    .examora-loader-track{height:4px;border-radius:20px;background:rgba(59,130,246,.12);overflow:hidden}
+    .examora-loader-track span{display:block;width:38%;height:100%;border-radius:20px;background:linear-gradient(90deg,#60a5fa,#2563eb,#8b5cf6);animation:examoraLoadingSweep 1.45s ease-in-out infinite}
+    .examora-loader-dot{width:6px;height:6px;border-radius:50%;background:#10b981;box-shadow:0 0 0 4px rgba(16,185,129,.12)}
+    @keyframes examoraFadeIn{from{opacity:0}to{opacity:1}}
+    @keyframes examoraLoaderEnter{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+    @keyframes examoraOrbitSpin{to{transform:rotate(360deg)}}
+    @keyframes examoraPulse{0%,100%{transform:scale(.82);opacity:.65}50%{transform:scale(1.18);opacity:1}}
+    @keyframes examoraLoadingSweep{0%{transform:translateX(-110%)}100%{transform:translateX(290%)}}
+    @media(prefers-reduced-motion:reduce){.examora-loader-backdrop,.examora-loader-card,.examora-loader-orbit,.examora-loader-orbit b,.examora-loader-track span{animation:none!important}}
   </style>
 </head>
 <body class="bg-[#F4F7FC] text-[#1E293B] dark:bg-[#0B1221] dark:text-slate-100 antialiased selection:bg-[#2563EB] selection:text-white">
@@ -91,23 +113,18 @@
   <div id="toast-container" class="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- PROFESSIONAL GLOBAL LOADING OVERLAY -->
-  <div id="examora-global-loader" class="fixed inset-0 z-[130] hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4 transition-opacity duration-200">
-    <div class="max-w-sm w-full bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-700 rounded-2xl p-6 shadow-2xl text-center space-y-4">
-      <div class="flex items-center justify-center gap-2 text-xs font-extrabold tracking-wider text-[#2563EB] uppercase">
-        <span class="w-2 h-2 rounded-full bg-[#2563EB]"></span>
-        <span>EXAMORA</span>
+  <div id="examora-global-loader" class="examora-loader-backdrop fixed inset-0 z-[130] hidden items-center justify-center p-4" aria-live="polite" aria-busy="true">
+    <div class="examora-loader-card w-full max-w-xs sm:max-w-sm text-center rounded-[28px] p-7 sm:p-8">
+      <div class="examora-loader-brand mx-auto mb-6"><span class="examora-loader-mark">E</span></div>
+      <div class="examora-loader-orbit mx-auto" aria-hidden="true"><span></span><span></span><span></span><b>✦</b></div>
+      <div class="mt-5 space-y-2">
+        <div class="text-[10px] font-black tracking-[.34em] text-blue-500 uppercase">TEAM EXAMORA</div>
+        <div id="examora-loader-title" class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Loading...</div>
+        <p id="examora-loader-sub" class="text-xs leading-relaxed text-slate-500 dark:text-slate-300">Please wait while we prepare your learning space.</p>
       </div>
-      <div class="relative w-14 h-14 mx-auto flex items-center justify-center">
-        <div class="w-14 h-14 rounded-full border-4 border-[#2563EB]/20 border-t-[#2563EB] examora-spinner"></div>
-        <i data-lucide="graduation-cap" class="w-5 h-5 text-[#2563EB] absolute"></i>
-      </div>
-      <div class="space-y-1">
-        <div id="examora-loader-title" class="text-base font-extrabold text-[#1E293B] dark:text-white">Loading...</div>
-        <p id="examora-loader-sub" class="text-xs text-[#64748B]">Please wait while EXAMORA synchronizes your records.</p>
-      </div>
-      <div id="examora-slow-notice" class="hidden p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300/70 text-[11px] font-bold text-[#B45309] dark:text-amber-300">
-        Still loading... Please wait.
-      </div>
+      <div class="examora-loader-track mt-6"><span></span></div>
+      <div class="mt-3 flex items-center justify-center gap-2 text-[10px] font-semibold tracking-wide text-slate-400"><span class="examora-loader-dot"></span> SECURE • SMART • SIMPLE</div>
+      <div id="examora-slow-notice" class="hidden mt-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 p-2.5 text-[11px] font-semibold text-amber-700 dark:text-amber-300">Taking a little longer than usual. Please wait…</div>
     </div>
   </div>
 
@@ -225,7 +242,7 @@
       <div class="pt-1 flex flex-col sm:flex-row items-center justify-center gap-3">
         <a id="gate-contact-admin-btn" href="mailto:ehtesab019@gmail.com?subject=EXAMORA%20Account%20Suspension%20%E2%80%93%20Assistance%20Required" class="w-full sm:w-auto px-5 py-3 rounded-xl bg-[#DC4545] hover:bg-red-700 text-white text-xs font-extrabold shadow-lg shadow-red-600/20 inline-flex items-center justify-center gap-2 transition cursor-pointer">
           <i data-lucide="mail" class="w-4 h-4"></i>
-          <span>Contact Administrator</span>
+          <span>Contact Team EXAMORA</span>
         </a>
         <button id="gate-recheck-btn" type="button" onclick="refreshStudentGate()" class="w-full sm:w-auto px-4 py-3 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">Check Account Status</button>
         <button type="button" onclick="handleStudentLogout()" class="w-full sm:w-auto px-4 py-3 rounded-xl border border-[#E2E8F0] dark:border-slate-700 text-xs font-bold cursor-pointer">Logout</button>
@@ -595,7 +612,7 @@
         return "Connection problem. Please check your internet connection and try again.";
       }
       if (code === "permission-denied") {
-        return "Access restricted by security rules or account suspension. Please contact the Administrator if this persists.";
+        return "Access restricted by security rules or account suspension. Please contact the Team EXAMORA if this persists.";
       }
       return msg || "Unable to complete request. Please try again.";
     }
@@ -779,7 +796,7 @@
             showStatusGate(
               "wrench",
               "Platform Under Maintenance",
-              "<p>EXAMORA is currently undergoing scheduled maintenance by the Administrator. Please check back shortly.</p>",
+              "<p>EXAMORA is currently undergoing scheduled maintenance by the Team EXAMORA. Please check back shortly.</p>",
               false
             );
             return;
@@ -866,7 +883,7 @@
         document.getElementById("top-student-avatar").src = `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=2563EB&color=fff`;
       }
 
-        // 4. Only block if Admin explicitly marked account Suspended / Blocked / Rejected
+        // 4. Only block if Team EXAMORA explicitly marked account Suspended / Blocked / Rejected
         const status = (state.profile.status || "Active").toLowerCase();
         if (status === "suspended" || status === "blocked") {
           state.profileComplete = false;
@@ -883,7 +900,7 @@
           showStatusGate(
             "x-circle",
             "Registration Rejected",
-            `<p>Hi ${escapeHtml(displayName)}, your student registration was not approved. Please contact the Administrator for details.</p>`,
+            `<p>Hi ${escapeHtml(displayName)}, your student registration was not approved. Please contact the Team EXAMORA for details.</p>`,
             true
           );
           return;
@@ -1164,7 +1181,7 @@
         return { phase: "Active", label: "Active", canStart: true, startMs, endMs };
       }
 
-      // If no start time is set and Admin explicitly marked Published/Ongoing
+      // If no start time is set and the exam status is Published/Ongoing
       if (["Published", "Ongoing"].includes(rawStatus)) {
         return { phase: "Active", label: "Active", canStart: true, startMs, endMs };
       }
@@ -1205,7 +1222,7 @@
               : `Exam Schedule Reminder • ${ex.title || ex.subjectName || "Examination"}`);
 
         const message = isCancelled
-          ? `This examination (${ex.title || "Examination"}) for ${verifiedClass} has been cancelled by the Administrator.`
+          ? `This examination (${ex.title || "Examination"}) for ${verifiedClass} has been cancelled by the Team EXAMORA.`
           : (isToday
               ? `Your exam is scheduled TODAY (${normDate || ex.startDate || "-"}) from ${ex.startTime || "-"} to ${ex.endTime || "-"}. Please be ready on time.`
               : `Upcoming exam scheduled on ${normDate || ex.startDate || "-"} (${ex.startTime || "-"} – ${ex.endTime || "-"}) for ${verifiedClass}.`);
@@ -1351,7 +1368,7 @@
           const matchesStuId = myStudentId && String(data.studentId || "").trim().toLowerCase() === myStudentId;
           const matchesEmail = myEmail && String(data.studentEmail || data.email || "").trim().toLowerCase() === myEmail;
           if (!matchesUid && !matchesStuId && !matchesEmail) return;
-          // Respect Admin publish state: if `published` boolean is present, require published === true;
+          // Respect Team EXAMORA publish state: if `published` boolean is present, require published === true;
           // if `published` is omitted/undefined, allow if status is 'Published' or 'Completed'
           const isPub = (data.published === true) || (data.published === undefined && ["Published", "Completed"].includes(data.status));
           if (!isPub) return;
@@ -1675,7 +1692,7 @@
       vp.innerHTML = `
         <div>
           <h1 class="text-2xl font-extrabold">My Student Profile</h1>
-          <p class="text-xs text-[#64748B]">Administrative fields (Student ID, Role, Account Status, Roll Number) are locked by Admin.</p>
+          <p class="text-xs text-[#64748B]">Team EXAMORA-managed fields (Student ID, Role, Account Status, Roll Number) are locked.</p>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1699,7 +1716,7 @@
               <div><label class="font-bold">Date of Birth (Optional)</label><input id="prof-dob" type="date" value="${escapeHtml(p.dob || "")}" class="w-full mt-1 px-3 py-2 rounded-xl border dark:bg-slate-900 dark:border-slate-700" /></div>
               <div><label class="font-bold">Email Address (Read-Only)</label><input disabled value="${escapeHtml(p.email || state.user?.email || "")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-100 dark:bg-slate-800 dark:border-slate-700" /></div>
               <div><label class="font-bold">School Name</label><input disabled value="${escapeHtml(p.schoolName || "-")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-100 dark:bg-slate-800 dark:border-slate-700" /></div>
-              <div><label class="font-bold">Student ID (Admin Locked)</label><input disabled value="${escapeHtml(p.studentId || "-")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-100 dark:bg-slate-800 dark:border-slate-700" /></div>
+              <div><label class="font-bold">Student ID (Team EXAMORA Locked)</label><input disabled value="${escapeHtml(p.studentId || "-")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-100 dark:bg-slate-800 dark:border-slate-700" /></div>
               <div><label class="font-bold">Assigned Class</label><input disabled value="${escapeHtml(p.className || "-")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-100 dark:bg-slate-800 dark:border-slate-700" /></div>
               <div><label class="font-bold">Roll Number</label><input disabled value="${escapeHtml(p.rollNumber || "-")}" class="w-full mt-1 px-3 py-2 rounded-xl border bg-slate-100 dark:bg-slate-800 dark:border-slate-700" /></div>
             </div>
@@ -2578,7 +2595,7 @@
           <p class="text-xs text-[#64748B]">
             ${sum.immediatePublish
               ? "Your responses have been graded and published."
-              : "Your exam has been submitted successfully. Your result will be available after it is published by the Administrator."}
+              : "Your exam has been submitted successfully. Your result will be available after it is published by the Team EXAMORA."}
           </p>
           <div class="p-4 rounded-xl bg-[#F4F7FC] dark:bg-slate-900 text-xs space-y-1.5 text-left">
             <div><strong>Exam:</strong> ${escapeHtml(sum.examName)}</div>
@@ -2608,7 +2625,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="text-2xl font-extrabold">My Published Results</h1>
-            <p class="text-xs text-[#64748B]">Only results officially published by the EXAMORA Super Admin are visible here.</p>
+            <p class="text-xs text-[#64748B]">Only results officially published by the EXAMORA Super Team EXAMORA are visible here.</p>
           </div>
           <button type="button" onclick="startAdminSyncedListeners(); renderStudentRoute()" class="px-4 py-2 rounded-xl border text-xs font-bold cursor-pointer">Refresh Results</button>
         </div>
@@ -2772,43 +2789,14 @@
               <div class="rounded-xl bg-white/10 p-3"><div class="text-[10px] uppercase tracking-wider text-blue-100">Result Status</div><div class="text-lg font-extrabold mt-1">${escapeHtml(result.resultStatus || (passed ? 'PASS' : 'REVIEW'))}</div></div>
             </div>
           </div>
-          <div class="relative flex flex-col sm:flex-row gap-2">
-            <button id="examora-celebration-sound" type="button" class="flex-1 rounded-xl bg-white/10 border border-white/25 px-4 py-3 text-xs sm:text-sm font-bold">🔔 Optional soft sound</button>
-            <button id="examora-celebration-close" type="button" class="flex-1 rounded-xl bg-gradient-to-r from-amber-300 to-yellow-200 text-slate-950 px-4 py-3 text-xs sm:text-sm font-extrabold shadow-lg">View My Result ✨</button>
+          <div class="relative flex">
+            <button id="examora-celebration-close" type="button" class="w-full rounded-xl bg-gradient-to-r from-amber-300 to-yellow-200 text-slate-950 px-4 py-3 text-xs sm:text-sm font-extrabold shadow-lg">View My Result ✨</button>
           </div>
           <p class="relative text-[10px] text-blue-200 mt-3">This celebration appears only once when you first open this published result.</p>
         </div>`;
       document.body.appendChild(overlay);
 
-      let soundPlayed = false;
       overlay.querySelector("#examora-celebration-close")?.addEventListener("click", () => overlay.remove());
-      overlay.querySelector("#examora-celebration-sound")?.addEventListener("click", async (event) => {
-        const button = event.currentTarget;
-        if (soundPlayed) { button.textContent = "✓ Sound already played"; return; }
-        try {
-          const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (!AudioCtx) throw new Error("Audio unavailable");
-          const audio = new AudioCtx();
-          if (audio.state === "suspended") await audio.resume();
-          [659.25, 783.99, 987.77].forEach((freq, i) => {
-            const osc = audio.createOscillator();
-            const gain = audio.createGain();
-            const at = audio.currentTime + i * 0.17;
-            osc.type = "sine";
-            osc.frequency.setValueAtTime(freq, at);
-            gain.gain.setValueAtTime(0.0001, at);
-            gain.gain.exponentialRampToValueAtTime(0.045, at + 0.035);
-            gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
-            osc.connect(gain); gain.connect(audio.destination);
-            osc.start(at); osc.stop(at + 0.24);
-          });
-          soundPlayed = true;
-          button.textContent = "✓ Soft sound played";
-          setTimeout(() => audio.close().catch(() => {}), 900);
-        } catch {
-          button.textContent = "Sound unavailable — celebration continues";
-        }
-      });
 
       // A short, silent confetti/firework celebration. No autoplay audio and no looping sound.
       const canvas = document.createElement("canvas");
@@ -2865,7 +2853,7 @@
       }
 
       const nowMs = Date.now();
-      // Filter strictly to student's verified class, Admin status PUBLISHED, and non-expired 24-hour timestamp
+      // Filter strictly to student's verified class, Team EXAMORA status PUBLISHED, and non-expired 24-hour timestamp
       const activeLeaderboards = (state.topperLeaderboards || []).filter((lb) => {
         const lbCls = normalizeStudentClass(lb.className || lb.classId || "");
         if (!lbCls || lbCls !== verifiedCls) return false;
@@ -2968,7 +2956,7 @@
         }).join("") : `
           <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-10 text-center space-y-2">
             <div class="text-base font-extrabold">No Active Topper List Published for ${escapeHtml(verifiedCls)}</div>
-            <p class="text-xs text-[#64748B]">When the Administrator publishes a Topper List for ${escapeHtml(verifiedCls)}, it will appear here for 24 hours.</p>
+            <p class="text-xs text-[#64748B]">When the Team EXAMORA publishes a Topper List for ${escapeHtml(verifiedCls)}, it will appear here for 24 hours.</p>
           </div>
         `}
       `;
@@ -2988,7 +2976,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="text-2xl font-extrabold">Practice Question Bank</h1>
-            <p class="text-xs text-[#64748B]">Self-paced practice using Admin-approved questions. Does not affect official exam scores.</p>
+            <p class="text-xs text-[#64748B]">Self-paced practice using Team EXAMORA-approved questions. Does not affect official exam scores.</p>
           </div>
           <div class="flex gap-2 text-xs">
             <select onchange="state.practiceFilters.subject=this.value; state.practiceIndex=0; renderStudentRoute()" class="px-3 py-2 rounded-xl border bg-white dark:bg-[#101B32] dark:border-slate-700">
@@ -3076,7 +3064,7 @@
       vp.innerHTML = `
         <div>
           <h1 class="text-2xl font-extrabold">Subjects &amp; Syllabus Structure</h1>
-          <p class="text-xs text-[#64748B]">Curriculum configured by EXAMORA Admin for your class.</p>
+          <p class="text-xs text-[#64748B]">Curriculum configured by EXAMORA Team EXAMORA for your class.</p>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           ${state.subjects.length ? state.subjects.map((sub) => {
@@ -3113,7 +3101,7 @@
         <div class="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h1 class="text-2xl font-extrabold">Study Materials Library</h1>
-            <p class="text-xs text-[#64748B] mt-1">PDF notes, chapter guides, and sample papers published by Admin for your registered class.</p>
+            <p class="text-xs text-[#64748B] mt-1">PDF notes, chapter guides, and sample papers published by Team EXAMORA for your registered class.</p>
           </div>
           <span class="px-3 py-1.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-[#2563EB] text-xs font-extrabold border border-blue-100 dark:border-blue-900">${escapeHtml(myClass || "Class not set")}</span>
         </div>
@@ -3136,7 +3124,7 @@
           `).join("") : `<div class="col-span-full bg-white dark:bg-[#101B32] border border-dashed border-[#CBD5E1] dark:border-slate-700 rounded-2xl p-10 text-center">
             <div class="w-14 h-14 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-[#2563EB] flex items-center justify-center"><i data-lucide="folder-open" class="w-7 h-7"></i></div>
             <h3 class="font-extrabold mt-3">No Study Materials Yet</h3>
-            <p class="text-xs text-[#64748B] mt-1">Admin द्वारा ${escapeHtml(myClass || "आपकी क्लास")} के लिए PDF upload और publish करने पर यहाँ दिखाई देगी।</p>
+            <p class="text-xs text-[#64748B] mt-1">Team EXAMORA द्वारा ${escapeHtml(myClass || "आपकी क्लास")} के लिए PDF upload और publish करने पर यहाँ दिखाई देगी।</p>
           </div>`}
         </div>
       `;
@@ -3483,24 +3471,24 @@
     // EXAMORA bilingual support assistant. This is a local FAQ assistant (no paid AI/API).
     // It generates 500+ searchable Hindi/English question phrasings mapped to verified help topics.
     const EXAMORA_SUPPORT_FAQ = [
-      {k:["exam start","start exam","begin exam","exam button","परीक्षा शुरू","एग्जाम शुरू","एग्जाम बटन"],en:"You can start an exam only when the Administrator has published it and its schedule is active. Check My Exams and confirm that your allowed attempts are not exhausted.",hi:"परीक्षा तभी शुरू होगी जब Administrator ने उसे Publish किया हो और उसका निर्धारित समय चालू हो। My Exams में जाँचें और देखें कि आपके attempts बाकी हैं।"},
-      {k:["exam not showing","exam missing","no exam","परीक्षा नहीं दिख","एग्जाम नहीं दिख"],en:"Open My Exams and check your registered class. An exam appears only when it is assigned to your class and published by the Administrator.",hi:"My Exams खोलें और अपनी registered class जाँचें। परीक्षा तभी दिखेगी जब वह आपकी class के लिए assign और Administrator द्वारा publish की गई हो।"},
-      {k:["result","marks","score","परिणाम","रिजल्ट","नंबर","मार्क्स"],en:"Published marks are available in My Results. If an exam is submitted but the result is not visible, wait for the Administrator to review and publish it.",hi:"Publish किए गए अंक My Results में मिलेंगे। परीक्षा submit हो गई है लेकिन result नहीं दिख रहा, तो Administrator के review और publish करने तक प्रतीक्षा करें।"},
+      {k:["exam start","start exam","begin exam","exam button","परीक्षा शुरू","एग्जाम शुरू","एग्जाम बटन"],en:"You can start an exam only when the Team EXAMORA has published it and its schedule is active. Check My Exams and confirm that your allowed attempts are not exhausted.",hi:"परीक्षा तभी शुरू होगी जब Team EXAMORA ने उसे Publish किया हो और उसका निर्धारित समय चालू हो। My Exams में जाँचें और देखें कि आपके attempts बाकी हैं।"},
+      {k:["exam not showing","exam missing","no exam","परीक्षा नहीं दिख","एग्जाम नहीं दिख"],en:"Open My Exams and check your registered class. An exam appears only when it is assigned to your class and published by the Team EXAMORA.",hi:"My Exams खोलें और अपनी registered class जाँचें। परीक्षा तभी दिखेगी जब वह आपकी class के लिए assign और Team EXAMORA द्वारा publish की गई हो।"},
+      {k:["result","marks","score","परिणाम","रिजल्ट","नंबर","मार्क्स"],en:"Published marks are available in My Results. If an exam is submitted but the result is not visible, wait for the Team EXAMORA to review and publish it.",hi:"Publish किए गए अंक My Results में मिलेंगे। परीक्षा submit हो गई है लेकिन result नहीं दिख रहा, तो Team EXAMORA के review और publish करने तक प्रतीक्षा करें।"},
       {k:["wrong result","marks incorrect","result mistake","गलत नंबर","रिजल्ट गलत","अंक गलत"],en:"Please raise a support ticket with the exam name, date and a clear description of the suspected marking error. Do not share your password or OTP.",hi:"परीक्षा का नाम, तारीख और गलती का स्पष्ट विवरण देकर support ticket बनाएँ। अपना password या OTP साझा न करें।"},
       {k:["internet","disconnect","network","offline","इंटरनेट","नेटवर्क","कनेक्शन"],en:"Reconnect to a stable internet connection. The portal attempts to save answers automatically. Reopen the same exam and use the resume option if it is still available; the server timer may continue.",hi:"स्थिर इंटरनेट से दोबारा जुड़ें। Portal answers अपने-आप save करने की कोशिश करता है। वही परीक्षा फिर खोलकर Resume विकल्प देखें; server timer चलता रह सकता है।"},
       {k:["answer not save","not saved","save answer","उत्तर सेव","answer save","सेव नहीं"],en:"Check your internet connection and the save-status indicator. If the issue continues, stop making repeated submissions and create a support ticket with the exam name and approximate time.",hi:"इंटरनेट और save-status indicator जाँचें। समस्या बनी रहे तो बार-बार submit न करें; परीक्षा का नाम और लगभग समय लिखकर support ticket बनाएँ।"},
       {k:["timer","time left","countdown","समय","टाइमर","घड़ी"],en:"The exam timer is controlled by the portal and may continue after refresh or temporary disconnection. Submit before it reaches zero.",hi:"परीक्षा का timer portal नियंत्रित करता है और refresh या थोड़ी देर internet बंद होने पर भी चल सकता है। समय समाप्त होने से पहले submit करें।"},
       {k:["auto submit","automatically submit","time over","समय खत्म","अपने आप submit"],en:"When the server timer reaches zero, the exam may be submitted automatically. Keep your connection stable and do not wait until the final seconds.",hi:"Server timer शून्य होने पर परीक्षा अपने-आप submit हो सकती है। इंटरनेट स्थिर रखें और आखिरी सेकंड तक इंतजार न करें।"},
       {k:["login","sign in","google login","लॉगिन","साइन इन","गूगल लॉगिन"],en:"Use the Google account sign-in button. Make sure you select the Google account linked to your student profile and allow pop-ups if the sign-in window is blocked.",hi:"Google account sign-in बटन का उपयोग करें। वही Google account चुनें जो student profile से जुड़ा है। Popup block हो तो browser में pop-ups की अनुमति दें।"},
-      {k:["profile","edit profile","student details","प्रोफाइल","नाम बदल","रोल नंबर"],en:"Open My Profile to review your details. If a field cannot be edited, contact the Administrator or raise a ticket with the field name and correction needed.",hi:"अपनी जानकारी देखने के लिए My Profile खोलें। कोई field edit नहीं हो रही हो तो Administrator से संपर्क करें या field का नाम और सही जानकारी देकर ticket बनाएँ।"},
-      {k:["class wrong","wrong class","class not assigned","क्लास गलत","कक्षा गलत","क्लास नहीं"],en:"Your exams are filtered using the class saved in your student profile. Ask the Administrator to verify and correct your registered class.",hi:"आपकी परीक्षाएँ student profile में दर्ज class के अनुसार दिखाई जाती हैं। Administrator से अपनी registered class जाँचने और सही करने को कहें।"},
+      {k:["profile","edit profile","student details","प्रोफाइल","नाम बदल","रोल नंबर"],en:"Open My Profile to review your details. If a field cannot be edited, contact the Team EXAMORA or raise a ticket with the field name and correction needed.",hi:"अपनी जानकारी देखने के लिए My Profile खोलें। कोई field edit नहीं हो रही हो तो Team EXAMORA से संपर्क करें या field का नाम और सही जानकारी देकर ticket बनाएँ।"},
+      {k:["class wrong","wrong class","class not assigned","क्लास गलत","कक्षा गलत","क्लास नहीं"],en:"Your exams are filtered using the class saved in your student profile. Ask the Team EXAMORA to verify and correct your registered class.",hi:"आपकी परीक्षाएँ student profile में दर्ज class के अनुसार दिखाई जाती हैं। Team EXAMORA से अपनी registered class जाँचने और सही करने को कहें।"},
       {k:["roll number","roll no","रोल नंबर","अनुक्रमांक"],en:"Your roll number is part of your student profile. If it is missing or incorrect, submit a ticket with your name, class and correct roll number.",hi:"आपका roll number student profile का हिस्सा है। गलत या missing हो तो अपना नाम, class और सही roll number देकर ticket बनाएँ।"},
-      {k:["account suspended","blocked","suspended","खाता बंद","अकाउंट ब्लॉक","सस्पेंड"],en:"A suspended or blocked account can only be reviewed by the Administrator. Create a high-priority ticket explaining why you believe the restriction is incorrect.",hi:"Suspended या blocked account की जाँच केवल Administrator कर सकता है। आपको restriction गलत लगती है तो कारण बताकर high-priority ticket बनाएँ।"},
-      {k:["registration","new account","profile completion","रजिस्ट्रेशन","पंजीकरण","प्रोफाइल पूरा"],en:"Sign in with Google and complete the required student details: name, roll number, school/institution and class. Contact the Administrator if your record cannot be matched.",hi:"Google से login करके जरूरी जानकारी भरें: नाम, roll number, school/institution और class। आपका record match न हो तो Administrator से संपर्क करें।"},
+      {k:["account suspended","blocked","suspended","खाता बंद","अकाउंट ब्लॉक","सस्पेंड"],en:"A suspended or blocked account can only be reviewed by the Team EXAMORA. Create a high-priority ticket explaining why you believe the restriction is incorrect.",hi:"Suspended या blocked account की जाँच केवल Team EXAMORA कर सकता है। आपको restriction गलत लगती है तो कारण बताकर high-priority ticket बनाएँ।"},
+      {k:["registration","new account","profile completion","रजिस्ट्रेशन","पंजीकरण","प्रोफाइल पूरा"],en:"Sign in with Google and complete the required student details: name, roll number, school/institution and class. Contact the Team EXAMORA if your record cannot be matched.",hi:"Google से login करके जरूरी जानकारी भरें: नाम, roll number, school/institution और class। आपका record match न हो तो Team EXAMORA से संपर्क करें।"},
       {k:["timetable","schedule","exam date","परीक्षा तारीख","समय सारणी","टाइम टेबल"],en:"Open Exam Timetable to view schedules published for your registered class. Check the date, start time and exam status before attending.",hi:"अपनी registered class की प्रकाशित परीक्षा-सूची देखने के लिए Exam Timetable खोलें। परीक्षा देने से पहले तारीख, शुरू होने का समय और status जाँचें।"},
       {k:["certificate","download certificate","प्रमाणपत्र","सर्टिफिकेट"],en:"Open My Certificates. Only certificates issued to your account are available to view, print or download.",hi:"My Certificates खोलें। केवल आपके account के लिए जारी किए गए certificate ही देखे, print या download किए जा सकते हैं।"},
       {k:["practice","practice question","अभ्यास","प्रैक्टिस","मॉक"],en:"Open Practice Questions, choose an available subject or difficulty filter, and answer the questions. Practice activity is separate from a scheduled exam.",hi:"Practice Questions खोलें, उपलब्ध subject या difficulty चुनें और सवाल हल करें। Practice activity निर्धारित परीक्षा से अलग होती है।"},
-      {k:["study material","notes","pdf","material","स्टडी मटेरियल","नोट्स","पीडीएफ"],en:"Open Study Materials to view resources uploaded by the Administrator. If a file does not open, try a current browser and check your internet connection.",hi:"Administrator द्वारा upload किए गए resources देखने के लिए Study Materials खोलें। File न खुले तो updated browser और internet connection जाँचें।"},
+      {k:["study material","notes","pdf","material","स्टडी मटेरियल","नोट्स","पीडीएफ"],en:"Open Study Materials to view resources uploaded by the Team EXAMORA. If a file does not open, try a current browser and check your internet connection.",hi:"Team EXAMORA द्वारा upload किए गए resources देखने के लिए Study Materials खोलें। File न खुले तो updated browser और internet connection जाँचें।"},
       {k:["notification","announcement","सूचना","नोटिफिकेशन","घोषणा"],en:"Open Notifications to read portal announcements. Important exam updates may also appear on your dashboard.",hi:"Portal की घोषणाएँ पढ़ने के लिए Notifications खोलें। परीक्षा से जुड़े जरूरी updates Dashboard पर भी दिख सकते हैं।"},
       {k:["bookmark","saved question","बुकमार्क","सेव सवाल"],en:"Open Bookmarks to review questions you saved, if bookmarking is available for that question type.",hi:"आपके द्वारा save किए गए सवाल देखने के लिए Bookmarks खोलें, यदि उस question type में bookmarking उपलब्ध है।"},
       {k:["performance","analytics","progress","प्रदर्शन","प्रोग्रेस","विश्लेषण"],en:"Open My Performance to review the performance information available from your published exam results.",hi:"Publish किए गए exam results से उपलब्ध performance जानकारी देखने के लिए My Performance खोलें।"},
@@ -3511,8 +3499,8 @@
       {k:["question wrong","wrong question","question error","सवाल गलत","प्रश्न गलत"],en:"Record the exam title and question number, then raise a ticket. Do not post exam questions publicly or share restricted exam content.",hi:"Exam का नाम और question number लिखकर ticket बनाएँ। परीक्षा के सवाल सार्वजनिक रूप से साझा न करें और restricted content न भेजें।"},
       {k:["option missing","answer option missing","विकल्प नहीं","option नहीं"],en:"Note the exam title and question number and create a ticket. Avoid refreshing repeatedly while the exam is active.",hi:"Exam का नाम और question number नोट करके ticket बनाएँ। परीक्षा के दौरान बार-बार refresh न करें।"},
       {k:["payment","fee","पैसा","पेमेंट","फीस"],en:"If a payment feature is shown, keep the transaction reference and date ready. Never share your UPI PIN, card PIN, password or OTP in chat.",hi:"यदि payment सुविधा दिखाई गई है, तो transaction reference और तारीख संभालकर रखें। UPI PIN, card PIN, password या OTP कभी chat में न दें।"},
-      {k:["contact admin","administrator","human support","person","इंसान से बात","एडमिन से बात","मानव सहायता"],en:"I can create a support ticket for the Administrator. Tell me the issue and choose Create Ticket, or type 'human support'.",hi:"मैं Administrator के लिए support ticket बना सकता हूँ। अपनी समस्या बताएँ और Create Ticket चुनें, या 'human support' लिखें।"},
-      {k:["ticket status","my ticket","ticket number","टिकट स्टेटस","टिकट नंबर"],en:"Keep your ticket ID after submission. The Administrator can use it to locate your request. Ticket status visibility depends on the support tools enabled by EXAMORA.",hi:"Ticket submit होने के बाद उसकी ID संभालकर रखें। Administrator इसी ID से आपकी request खोज सकता है। Ticket status दिखना EXAMORA में उपलब्ध support tools पर निर्भर है।"},
+      {k:["contact admin","Team EXAMORA","human support","person","इंसान से बात","एडमिन से बात","मानव सहायता"],en:"I can create a support ticket for the Team EXAMORA. Tell me the issue and choose Create Ticket, or type 'human support'.",hi:"मैं Team EXAMORA के लिए support ticket बना सकता हूँ। अपनी समस्या बताएँ और Create Ticket चुनें, या 'human support' लिखें।"},
+      {k:["ticket status","my ticket","ticket number","टिकट स्टेटस","टिकट नंबर"],en:"Keep your ticket ID after submission. The Team EXAMORA can use it to locate your request. Ticket status visibility depends on the support tools enabled by EXAMORA.",hi:"Ticket submit होने के बाद उसकी ID संभालकर रखें। Team EXAMORA इसी ID से आपकी request खोज सकता है। Ticket status दिखना EXAMORA में उपलब्ध support tools पर निर्भर है।"},
       {k:["privacy","personal data","password","otp","गोपनीयता","निजी जानकारी","पासवर्ड"],en:"Never share your password, OTP, UPI PIN or full payment-card details. Share only the minimum student and issue information needed for support.",hi:"अपना password, OTP, UPI PIN या payment card की पूरी जानकारी कभी साझा न करें। सहायता के लिए केवल जरूरी student और problem details दें।"},
       {k:["hello","hi","hey","नमस्ते","हेलो","हाय"],en:"Hello! Welcome to EXAMORA Support. How can I help you today?",hi:"नमस्ते! EXAMORA Support में आपका स्वागत है। आज मैं आपकी किस प्रकार सहायता कर सकता हूँ?"},
       {k:["thank","thanks","धन्यवाद","शुक्रिया"],en:"You're welcome! I'm glad I could help. If the issue is still unresolved, I can create a support ticket.",hi:"आपका स्वागत है! खुशी हुई कि मैं मदद कर सका। समस्या अभी भी हल नहीं हुई है तो मैं support ticket बना सकता हूँ।"},
@@ -4267,7 +4255,7 @@ Explanation: ${q.explanation}` : ""}`, 184);
         if (!found) {
           outEl.innerHTML = `${statusBadge("Not Found")} <span class="ml-2 text-[#64748B]">No certificate record found for ID "${escapeHtml(code)}".</span>`;
         } else if (found.status === "Revoked") {
-          outEl.innerHTML = `${statusBadge("Revoked")} <span class="ml-2 text-[#DC4545] font-semibold">Certificate revoked by Admin (${escapeHtml(found.studentName || "")}).</span>`;
+          outEl.innerHTML = `${statusBadge("Revoked")} <span class="ml-2 text-[#DC4545] font-semibold">Certificate revoked by Team EXAMORA (${escapeHtml(found.studentName || "")}).</span>`;
         } else {
           outEl.innerHTML = `${statusBadge("Valid")} <span class="ml-2 text-[#16A36A] font-semibold">Verified for ${escapeHtml(found.studentName || "")} • ${escapeHtml(found.courseOrExam || found.examName || "")}</span>`;
         }
