@@ -1305,12 +1305,32 @@
         state.topics = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((t) => t.status !== "Inactive");
       }, "topics");
 
-      safeOnSnapshot(collection(db, "study_materials"), (snap) => {
-        state.materials = snap.docs
-          .map((d) => ({ id: d.id, ...d.data() }))
-          .filter((m) => m.status === "Published");
-        if (state.route === "materials" || state.route === "dashboard") renderStudentRoute();
-      }, "study_materials");
+      // Study materials are queried by the student's own registered class.
+      // Do not download the entire collection and merely hide other classes in the UI.
+      const registeredClassName = String(state.profile?.className || "").trim();
+      if (registeredClassName && registeredClassName.toLowerCase() !== "all") {
+        safeOnSnapshot(
+          query(
+            collection(db, "study_materials"),
+            where("className", "==", registeredClassName),
+            where("status", "==", "Published")
+          ),
+          (snap) => {
+            const verifiedClass = normalizeStudentClass(registeredClassName);
+            state.materials = snap.docs
+              .map((d) => ({ id: d.id, ...d.data() }))
+              .filter((m) =>
+                m.status === "Published" &&
+                normalizeStudentClass(m.className) === verifiedClass &&
+                Boolean(m.fileUrl)
+              );
+            if (state.route === "materials" || state.route === "dashboard") renderStudentRoute();
+          },
+          "study_materials"
+        );
+      } else {
+        state.materials = [];
+      }
 
       safeOnSnapshot(query(collection(db, "exam_attempts"), where("studentUid", "==", state.user.uid)), (snap) => {
         state.attempts = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -2711,37 +2731,115 @@
     }
 
     function showFirstPublishedResultCelebration(result, passed) {
-      const key = `examora_result_seen_${String(result.id).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
-      try { if (localStorage.getItem(key) === "1") return; localStorage.setItem(key, "1"); } catch {}
+      if (!state.user || !result?.id || document.getElementById("examora-result-celebration")) return;
+      const key = `examora_result_seen_${state.user.uid}_${String(result.id).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+      try {
+        if (localStorage.getItem(key) === "1") return;
+        localStorage.setItem(key, "1");
+      } catch {}
+
+      const percentage = Math.max(0, Math.min(100, Number(result.percentage || 0)));
+      const obtained = Number(result.obtainedMarks ?? 0);
+      const total = Number(result.totalMarks ?? 0);
       const overlay = document.createElement("div");
       overlay.id = "examora-result-celebration";
-      overlay.className = "fixed inset-0 z-[99999] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md";
-      overlay.innerHTML = `<div class="relative overflow-hidden w-full max-w-md rounded-[28px] border border-white/20 bg-gradient-to-br ${passed ? 'from-indigo-950 via-blue-900 to-emerald-900' : 'from-slate-900 via-slate-800 to-amber-950'} text-white shadow-2xl p-7 text-center">
-        <div class="absolute -top-16 -right-12 w-44 h-44 rounded-full bg-white/10 blur-2xl"></div><div class="relative text-6xl mb-3">${passed ? '🏆' : '🌱'}</div>
-        <div class="relative text-xs uppercase tracking-[.28em] text-amber-200 font-bold">EXAMORA • RESULT UNLOCKED</div>
-        <h2 class="relative text-3xl font-black mt-2">${passed ? 'Congratulations!' : 'Keep Going!'}</h2>
-        <p class="relative text-sm text-blue-100 mt-2">${passed ? 'Your hard work has brought you another achievement.' : 'Every result is a step towards improvement. Learn, practise and come back stronger.'}</p>
-        <div class="relative my-6 rounded-2xl bg-white/10 border border-white/15 p-4"><div class="text-xs text-blue-100">${escapeHtml(result.examName || 'Examination')}</div><div class="text-5xl font-black mt-1">${Number(result.percentage || 0)}<span class="text-2xl">%</span></div><div class="text-sm mt-1">${escapeHtml(result.resultStatus || (passed ? 'PASS' : 'FAIL'))} • ${escapeHtml(String(result.obtainedMarks ?? 0))} / ${escapeHtml(String(result.totalMarks ?? 0))} marks</div></div>
-        <div class="relative flex flex-col sm:flex-row gap-2"><button id="examora-celebration-sound" type="button" class="flex-1 rounded-xl bg-white/15 border border-white/25 px-4 py-3 text-sm font-bold">🔊 Enable Celebration Sound</button><button id="examora-celebration-close" type="button" class="flex-1 rounded-xl bg-white text-slate-900 px-4 py-3 text-sm font-extrabold">View My Result</button></div>
-        <p class="relative text-[10px] text-blue-200 mt-3">This message appears only once for this published result.</p>
-      </div>`;
+      overlay.className = "fixed inset-0 z-[99999] flex items-center justify-center p-3 sm:p-5 bg-slate-950/90 backdrop-blur-md overflow-y-auto";
+      overlay.innerHTML = `
+        <style>
+          @keyframes examoraPop { 0%{transform:scale(.72) translateY(24px);opacity:0} 75%{transform:scale(1.035);opacity:1} 100%{transform:scale(1);opacity:1} }
+          @keyframes examoraGoldGlow { 0%,100%{text-shadow:0 0 10px #facc15,0 0 22px #f59e0b} 50%{text-shadow:0 0 18px #fff7ae,0 0 42px #f59e0b,0 0 60px #facc15} }
+          @keyframes examoraShine { 0%{background-position:-220% 0} 100%{background-position:220% 0} }
+          @keyframes examoraRing { 0%{transform:scale(.45);opacity:.85} 100%{transform:scale(1.7);opacity:0} }
+          .examora-result-card{animation:examoraPop .7s cubic-bezier(.2,.8,.2,1) both}
+          .examora-congrats{font-family:'Great Vibes','Pacifico',cursive;animation:examoraGoldGlow 2.2s ease-in-out infinite;background:linear-gradient(90deg,#facc15,#fff7ae,#f59e0b,#fff7ae,#facc15);background-size:220% auto;background-clip:text;-webkit-background-clip:text;color:transparent;animation-name:examoraShine,examoraGoldGlow;animation-duration:4s,2.2s;animation-iteration-count:infinite}
+          .examora-ring{position:absolute;inset:12%;border:2px solid rgba(250,204,21,.7);border-radius:50%;animation:examoraRing 2.4s ease-out infinite;pointer-events:none}
+        </style>
+        <div class="examora-result-card relative overflow-hidden w-full max-w-xl rounded-[30px] border border-amber-300/70 bg-gradient-to-br ${passed ? 'from-[#101B32] via-[#172B59] to-[#064E3B]' : 'from-slate-900 via-slate-800 to-amber-950'} text-white shadow-[0_25px_100px_rgba(0,0,0,.55)] p-5 sm:p-8 text-center">
+          <div class="examora-ring"></div>
+          <div class="absolute -top-20 -left-16 w-56 h-56 rounded-full bg-amber-300/15 blur-3xl"></div>
+          <div class="absolute -bottom-24 -right-12 w-64 h-64 rounded-full bg-blue-400/15 blur-3xl"></div>
+          <div class="relative text-5xl sm:text-6xl mb-2">${passed ? '🏆🎉✨' : '🌟📘'}</div>
+          <div class="relative text-[10px] sm:text-xs uppercase tracking-[.32em] text-amber-200 font-extrabold">EXAMORA • YOUR RESULT IS HERE</div>
+          <h2 class="examora-congrats relative text-6xl sm:text-7xl leading-tight mt-2">${passed ? 'Congratulations!' : 'Keep Shining!'}</h2>
+          <p class="relative text-sm sm:text-base text-blue-100 mt-1">${passed ? 'Your effort deserves this moment. Celebrate your achievement!' : 'Every result is progress. Keep learning and make your next attempt even stronger.'}</p>
+
+          <div class="relative my-6 rounded-2xl bg-white/10 border border-white/20 p-4 sm:p-5">
+            <div class="text-xs text-blue-100 font-semibold">${escapeHtml(result.examName || 'Examination')}</div>
+            <div class="text-6xl sm:text-7xl font-black tracking-tight mt-2">${percentage.toFixed(percentage % 1 ? 1 : 0)}<span class="text-3xl">%</span></div>
+            <div class="h-2.5 rounded-full bg-black/25 overflow-hidden mt-3"><div style="width:${percentage}%" class="h-full rounded-full bg-gradient-to-r from-amber-300 via-yellow-200 to-emerald-300"></div></div>
+            <div class="grid grid-cols-2 gap-3 mt-4 text-left">
+              <div class="rounded-xl bg-white/10 p-3"><div class="text-[10px] uppercase tracking-wider text-blue-100">Your Score</div><div class="text-lg font-extrabold mt-1">${escapeHtml(String(obtained))} / ${escapeHtml(String(total))}</div></div>
+              <div class="rounded-xl bg-white/10 p-3"><div class="text-[10px] uppercase tracking-wider text-blue-100">Result Status</div><div class="text-lg font-extrabold mt-1">${escapeHtml(result.resultStatus || (passed ? 'PASS' : 'REVIEW'))}</div></div>
+            </div>
+          </div>
+          <div class="relative flex flex-col sm:flex-row gap-2">
+            <button id="examora-celebration-sound" type="button" class="flex-1 rounded-xl bg-white/10 border border-white/25 px-4 py-3 text-xs sm:text-sm font-bold">🔔 Optional soft sound</button>
+            <button id="examora-celebration-close" type="button" class="flex-1 rounded-xl bg-gradient-to-r from-amber-300 to-yellow-200 text-slate-950 px-4 py-3 text-xs sm:text-sm font-extrabold shadow-lg">View My Result ✨</button>
+          </div>
+          <p class="relative text-[10px] text-blue-200 mt-3">This celebration appears only once when you first open this published result.</p>
+        </div>`;
       document.body.appendChild(overlay);
-      const close = () => overlay.remove();
-      overlay.querySelector('#examora-celebration-close')?.addEventListener('click', close);
-      overlay.querySelector('#examora-celebration-sound')?.addEventListener('click', () => {
+
+      let soundPlayed = false;
+      overlay.querySelector("#examora-celebration-close")?.addEventListener("click", () => overlay.remove());
+      overlay.querySelector("#examora-celebration-sound")?.addEventListener("click", async (event) => {
+        const button = event.currentTarget;
+        if (soundPlayed) { button.textContent = "✓ Sound already played"; return; }
         try {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
-          if (!AudioCtx) throw new Error('Audio unavailable');
-          const ctx = new AudioCtx();
-          [523.25,659.25,783.99,1046.5].forEach((freq,i) => { const osc=ctx.createOscillator(); const gain=ctx.createGain(); osc.type='sine'; osc.frequency.value=freq; gain.gain.setValueAtTime(0.0001,ctx.currentTime+i*.16); gain.gain.exponentialRampToValueAtTime(.12,ctx.currentTime+i*.16+.04); gain.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+i*.16+.28); osc.connect(gain); gain.connect(ctx.destination); osc.start(ctx.currentTime+i*.16); osc.stop(ctx.currentTime+i*.16+.3); });
-          overlay.querySelector('#examora-celebration-sound').textContent = '✓ Sound Played';
-        } catch { overlay.querySelector('#examora-celebration-sound').textContent = 'Sound unavailable on this device'; }
+          if (!AudioCtx) throw new Error("Audio unavailable");
+          const audio = new AudioCtx();
+          if (audio.state === "suspended") await audio.resume();
+          [659.25, 783.99, 987.77].forEach((freq, i) => {
+            const osc = audio.createOscillator();
+            const gain = audio.createGain();
+            const at = audio.currentTime + i * 0.17;
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(freq, at);
+            gain.gain.setValueAtTime(0.0001, at);
+            gain.gain.exponentialRampToValueAtTime(0.045, at + 0.035);
+            gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+            osc.connect(gain); gain.connect(audio.destination);
+            osc.start(at); osc.stop(at + 0.24);
+          });
+          soundPlayed = true;
+          button.textContent = "✓ Soft sound played";
+          setTimeout(() => audio.close().catch(() => {}), 900);
+        } catch {
+          button.textContent = "Sound unavailable — celebration continues";
+        }
       });
-      if (passed) {
-        const canvas=document.createElement('canvas'); canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:100000'; overlay.appendChild(canvas);
-        const ctx=canvas.getContext('2d'); const resize=()=>{canvas.width=innerWidth*devicePixelRatio;canvas.height=innerHeight*devicePixelRatio;}; resize();
-        const bits=Array.from({length:110},()=>({x:Math.random()*canvas.width,y:-Math.random()*canvas.height*.7,vx:(Math.random()-.5)*2.8,vy:2+Math.random()*4,size:3+Math.random()*5,rot:Math.random()*6,spin:(Math.random()-.5)*.18,hue:Math.floor(Math.random()*360)}));
-        let frame=0; const draw=()=>{ctx.clearRect(0,0,canvas.width,canvas.height);bits.forEach(b=>{b.x+=b.vx;b.y+=b.vy;b.rot+=b.spin;ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.rot);ctx.fillStyle=`hsl(${b.hue} 90% 62%)`;ctx.fillRect(-b.size,-b.size/2,b.size*2,b.size);ctx.restore();}); if(++frame<180 && document.body.contains(overlay)) requestAnimationFrame(draw);}; draw();
+
+      // A short, silent confetti/firework celebration. No autoplay audio and no looping sound.
+      const canvas = document.createElement("canvas");
+      canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:100000";
+      overlay.appendChild(canvas);
+      const ctx = canvas.getContext("2d");
+      if (ctx) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const resize = () => { canvas.width = innerWidth * dpr; canvas.height = innerHeight * dpr; };
+        resize();
+        const particles = Array.from({ length: 190 }, () => ({
+          x: Math.random() * canvas.width, y: -Math.random() * canvas.height,
+          vx: (Math.random() - .5) * 3.8, vy: 2 + Math.random() * 4.2,
+          size: 2 + Math.random() * 5, rotation: Math.random() * 6,
+          spin: (Math.random() - .5) * .2, hue: Math.floor(Math.random() * 360)
+        }));
+        let frame = 0;
+        const draw = () => {
+          if (!document.body.contains(overlay)) return;
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          particles.forEach((p) => {
+            p.x += p.vx; p.y += p.vy; p.rotation += p.spin;
+            ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.rotation);
+            ctx.fillStyle = `hsl(${p.hue} 95% 65%)`;
+            ctx.fillRect(-p.size, -p.size / 2, p.size * 2.2, p.size);
+            ctx.restore();
+          });
+          if (++frame < 300) requestAnimationFrame(draw);
+          else ctx.clearRect(0, 0, canvas.width, canvas.height);
+        };
+        draw();
       }
     }
 
@@ -3002,27 +3100,47 @@
     }
 
     function renderStudyMaterialsView(vp) {
+      const myClass = normalizeStudentClass(state.profile?.className || "");
+      const myMaterials = (state.materials || []).filter((m) =>
+        myClass &&
+        myClass.toLowerCase() !== "all" &&
+        normalizeStudentClass(m.className) === myClass &&
+        m.status === "Published" &&
+        Boolean(m.fileUrl)
+      );
+
       vp.innerHTML = `
-        <div>
-          <h1 class="text-2xl font-extrabold">Study Materials Library</h1>
-          <p class="text-xs text-[#64748B]">Official PDF notes, chapter guides, and sample papers published by Admin.</p>
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 class="text-2xl font-extrabold">Study Materials Library</h1>
+            <p class="text-xs text-[#64748B] mt-1">PDF notes, chapter guides, and sample papers published by Admin for your registered class.</p>
+          </div>
+          <span class="px-3 py-1.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-[#2563EB] text-xs font-extrabold border border-blue-100 dark:border-blue-900">${escapeHtml(myClass || "Class not set")}</span>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          ${state.materials.length ? state.materials.map((m) => `
+          ${myMaterials.length ? myMaterials.map((m) => `
             <div class="card-hover bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
               <div>
-                <span class="px-2.5 py-0.5 rounded bg-[#2563EB]/10 text-[#2563EB] text-[11px] font-bold">${escapeHtml(m.subjectName || "Resource")}</span>
-                <h3 class="font-bold text-base mt-2">${escapeHtml(m.title)}</h3>
-                <p class="text-xs text-[#64748B] mt-1">Class: ${escapeHtml(m.className || "All")} • Language: ${escapeHtml(m.language || "English")}</p>
+                <div class="w-11 h-11 rounded-xl bg-red-50 dark:bg-red-950/30 text-red-600 flex items-center justify-center mb-3">
+                  <i data-lucide="file-pdf" class="w-6 h-6"></i>
+                </div>
+                <span class="px-2.5 py-0.5 rounded bg-[#2563EB]/10 text-[#2563EB] text-[11px] font-bold">${escapeHtml(m.subjectName || "Study Resource")}</span>
+                <h3 class="font-bold text-base mt-2">${escapeHtml(m.title || "Study Material")}</h3>
+                <p class="text-xs text-[#64748B] mt-1">Class: ${escapeHtml(myClass)}${m.language ? ` • Language: ${escapeHtml(m.language)}` : ""}</p>
               </div>
-              ${m.fileUrl
-                ? `<a href="${m.fileUrl}" target="_blank" rel="noopener noreferrer" class="w-full py-2.5 rounded-xl bg-[#2563EB] text-white text-center text-xs font-bold">Open / Download Material</a>`
-                : `<span class="text-xs text-[#64748B]">File attachment unavailable</span>`
-              }
+              <div class="grid grid-cols-2 gap-2">
+                <a href="${escapeHtml(m.fileUrl)}" target="_blank" rel="noopener noreferrer" class="py-2.5 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-center text-xs font-bold">View PDF</a>
+                <a href="${escapeHtml(m.fileUrl)}" target="_blank" rel="noopener noreferrer" download class="py-2.5 rounded-xl bg-[#16A36A] hover:bg-emerald-700 text-white text-center text-xs font-bold">Download</a>
+              </div>
             </div>
-          `).join("") : `<div class="col-span-full bg-white dark:bg-[#101B32] border rounded-2xl p-10 text-center text-xs text-[#64748B]">No study materials published yet.</div>`}
+          `).join("") : `<div class="col-span-full bg-white dark:bg-[#101B32] border border-dashed border-[#CBD5E1] dark:border-slate-700 rounded-2xl p-10 text-center">
+            <div class="w-14 h-14 mx-auto rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-[#2563EB] flex items-center justify-center"><i data-lucide="folder-open" class="w-7 h-7"></i></div>
+            <h3 class="font-extrabold mt-3">No Study Materials Yet</h3>
+            <p class="text-xs text-[#64748B] mt-1">Admin द्वारा ${escapeHtml(myClass || "आपकी क्लास")} के लिए PDF upload और publish करने पर यहाँ दिखाई देगी।</p>
+          </div>`}
         </div>
       `;
+      if (window.lucide) lucide.createIcons();
     }
 
     function renderPerformanceAnalytics(vp) {
