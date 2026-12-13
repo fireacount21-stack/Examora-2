@@ -388,7 +388,7 @@
             <img id="top-student-avatar" src="https://ui-avatars.com/api/?name=Student&background=2563EB&color=fff" alt="Student" class="w-8 h-8 rounded-full object-cover border border-[#2563EB]" />
             <div class="hidden md:block text-left">
               <div id="top-student-name" class="text-xs font-bold leading-tight">Student</div>
-              <div id="top-student-id" class="text-[10px] text-[#64748B] font-mono">ID: ---</div>
+              <div id="top-student-id" class="text-[10px] text-[#64748B]">My Profile</div>
             </div>
           </div>
         </div>
@@ -428,6 +428,8 @@
       setDoc,
       addDoc,
       updateDoc,
+      arrayUnion,
+      increment,
       query,
       where,
       serverTimestamp,
@@ -487,7 +489,13 @@
       resultsError: "",
       materials: [],
       announcements: [],
+      banners: [],
       certificates: [],
+      securityMonitorActive: false,
+      securityEventTimes: {},
+      securityWarningCount: 0,
+      securityHold: false,
+      securityListeners: [],
       topperLeaderboards: [],
       isSubmittingExam: false,
       bookmarks: [],
@@ -876,7 +884,7 @@
 
       const displayName = getGmailAccountName(firebaseUser, state.profile);
       applyGreetingBanner(displayName);
-      document.getElementById("top-student-id").textContent = `ID: ${state.profile.studentId}`;
+      document.getElementById("top-student-id").textContent = "My Profile";
       if (state.profile.photoURL || firebaseUser.photoURL) {
         document.getElementById("top-student-avatar").src = state.profile.photoURL || firebaseUser.photoURL;
       } else {
@@ -1015,7 +1023,7 @@
         state.route = "dashboard";
 
         applyGreetingBanner(name);
-        document.getElementById("top-student-id").textContent = `ID: ${state.profile.studentId}`;
+        document.getElementById("top-student-id").textContent = "My Profile";
 
         btn.disabled = false;
         btn.innerHTML = '<i data-lucide="check-circle-2" class="w-4 h-4"></i><span>Save Profile &amp; Unlock Dashboard</span>';
@@ -1285,6 +1293,22 @@
         }
       }, "settings");
 
+      // Published dashboard banners are managed from the Admin Panel. Missing collection permissions are non-fatal.
+      safeOnSnapshot(collection(db, "banners"), (snap) => {
+        const now = Date.now();
+        state.banners = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+          .filter((b) => b.active !== false && b.status !== "Inactive" && b.status !== "Draft")
+          .filter((b) => {
+            const cls = String(b.className || b.audienceClass || "all").trim().toLowerCase();
+            const classOk = !cls || cls === "all" || normalizeStudentClass(cls) === getVerifiedStudentClass();
+            const start = b.startAt?.toMillis ? b.startAt.toMillis() : (b.startAt ? new Date(b.startAt).getTime() : 0);
+            const end = b.endAt?.toMillis ? b.endAt.toMillis() : (b.endAt ? new Date(b.endAt).getTime() : 0);
+            return classOk && (!start || now >= start) && (!end || now <= end);
+          })
+          .sort((a,b) => Number(a.sortOrder || 0) - Number(b.sortOrder || 0));
+        if (state.route === "dashboard") renderStudentRoute();
+      }, "banners");
+
       safeOnSnapshot(collection(db, "exams"), (snap) => {
         const verifiedCls = getVerifiedStudentClass();
         state.exams = snap.docs
@@ -1478,6 +1502,7 @@
         if (state.user) openProfileCompletionGate(state.user, state.profile);
         return;
       }
+      if (examoraBannerTimer && routeId !== "dashboard") { clearInterval(examoraBannerTimer); examoraBannerTimer = null; }
       state.route = routeId;
       state.routeParam = param;
       const found = NAV_ITEMS.find((n) => n.id === routeId);
@@ -1589,34 +1614,29 @@
         return normalizeStudentClass(a.className) === verifiedCls;
       });
 
-      vp.innerHTML = `
-        <div class="bg-gradient-to-r from-[#101B32] via-[#172B59] to-[#1E3A8A] text-white rounded-2xl p-5 sm:p-6 shadow-xl border border-blue-400/20 space-y-4">
-          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div class="flex items-center gap-4">
-              <img src="${avatarSrc}" alt="${escapeHtml(displayName)}" class="w-16 h-16 rounded-2xl object-cover border-2 border-[#E59A23] shadow-md shrink-0" />
-              <div>
-                <div class="inline-flex flex-wrap items-center gap-2 text-xs text-blue-200 font-semibold mb-1">
-                  <span class="w-2 h-2 rounded-full bg-[#16A36A] live-dot"></span>
-                  <span>ID: <strong class="font-mono text-white">${escapeHtml(studentAccountId)}</strong></span>
-                  <span>•</span>
-                  <span>Roll: <strong class="text-white">${escapeHtml(rollNo)}</strong></span>
-                  <span>•</span>
-                  <span>Class: <strong class="px-2 py-0.5 rounded bg-[#2563EB] text-white">${escapeHtml(verifiedCls)}</strong></span>
-                </div>
-                <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight flex flex-wrap items-baseline gap-2">
-                  <span>Welcome,</span>
-                  <span class="text-blue-300 glow-name">${escapeHtml(displayName)}!</span>
-                </h1>
-              </div>
-            </div>
-
-            <div class="flex flex-wrap gap-2 text-xs">
-              <button type="button" onclick="navigateStudent('exams')" class="px-4 py-2.5 rounded-xl bg-white text-[#101B32] font-bold shadow hover:bg-slate-100 cursor-pointer">My Exams</button>
-              <button type="button" onclick="navigateStudent('timetable')" class="px-4 py-2.5 rounded-xl bg-[#2563EB] text-white font-bold shadow hover:bg-blue-500 cursor-pointer">Timetable</button>
-              <button type="button" onclick="navigateStudent('results')" class="px-4 py-2.5 rounded-xl bg-[#16A36A] text-white font-bold shadow hover:bg-emerald-600 cursor-pointer">My Results</button>
-            </div>
+      const bannerSlides = state.banners.length ? state.banners.map((b, i) => `
+        <article class="examora-banner-slide relative min-w-full overflow-hidden rounded-3xl shadow-xl" data-banner-index="${i}" style="background:linear-gradient(120deg,#101B32,#1E3A8A);">
+          ${b.imageUrl || b.posterUrl || b.image ? `<img src="${escapeHtml(b.imageUrl || b.posterUrl || b.image)}" alt="${escapeHtml(b.title || 'EXAMORA announcement')}" class="absolute inset-0 w-full h-full object-cover" loading="lazy" onerror="this.style.display='none'">` : ''}
+          <div class="absolute inset-0 bg-gradient-to-r from-[#0B1730]/95 via-[#102B59]/80 to-transparent"></div>
+          <div class="relative z-10 min-h-[190px] sm:min-h-[220px] p-6 sm:p-8 flex flex-col justify-center items-start text-white max-w-2xl">
+            <span class="inline-flex rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 px-3 py-1 text-[10px] font-extrabold tracking-widest uppercase">${escapeHtml(b.label || b.category || 'EXAMORA UPDATE')}</span>
+            <h2 class="text-2xl sm:text-3xl font-black mt-3 leading-tight">${escapeHtml(b.title || 'Your Next Achievement Starts Here')}</h2>
+            <p class="text-sm text-blue-100/90 mt-2 max-w-xl">${escapeHtml(b.description || b.message || '')}</p>
+            ${b.buttonText ? `<button type="button" onclick="window.openExamoraBannerLink('${escapeHtml(b.buttonLink || b.link || '')}')" class="mt-5 px-5 py-2.5 rounded-xl bg-white text-[#14264B] font-extrabold text-xs shadow-lg">${escapeHtml(b.buttonText)}</button>` : ''}
           </div>
-        </div>
+        </article>`).join('') : `
+        <article class="min-w-full rounded-3xl overflow-hidden shadow-xl bg-gradient-to-r from-[#101B32] via-[#172B59] to-[#1E3A8A] text-white p-6 sm:p-8 min-h-[190px] flex flex-col justify-center">
+          <span class="text-[10px] font-extrabold tracking-[.2em] text-amber-300">WELCOME TO EXAMORA</span>
+          <h2 class="text-2xl sm:text-3xl font-black mt-3">Learn. Practice. Achieve.</h2>
+          <p class="text-sm text-blue-100 mt-2">Your learning journey, all in one place.</p>
+        </article>`;
+
+      vp.innerHTML = `
+        <section class="space-y-3">
+          <div class="flex items-center justify-between gap-3"><div><p class="text-[10px] font-black tracking-[.2em] text-[#2563EB] uppercase">Student Dashboard</p><h1 class="text-xl sm:text-2xl font-black tracking-tight">Welcome back, ${escapeHtml(displayName)}</h1></div><button type="button" onclick="navigateStudent('profile')" class="shrink-0 px-3 py-2 rounded-xl bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-700 text-xs font-extrabold shadow-sm">My Profile ↗</button></div>
+          <div class="relative overflow-hidden rounded-3xl" id="examora-banner-viewport"><div id="examora-banner-track" class="flex transition-transform duration-700 ease-in-out">${bannerSlides}</div></div>
+          ${state.banners.length > 1 ? `<div class="flex justify-center gap-2" id="examora-banner-dots">${state.banners.map((_,i)=>`<button type="button" aria-label="Show banner ${i+1}" onclick="window.setExamoraBanner(${i})" class="h-2.5 rounded-full ${i===0?'w-7 bg-[#2563EB]':'w-2.5 bg-slate-300'}"></button>`).join('')}</div>` : ''}
+        </section>
 
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 text-xs">
           <button type="button" onclick="navigateStudent('exams')" class="card-hover text-left bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-4 shadow-sm cursor-pointer">
@@ -1684,6 +1704,25 @@
           </div>
         </div>
       `;
+      startExamoraBannerRotation();
+    }
+
+    let examoraBannerTimer = null;
+    let examoraBannerIndex = 0;
+    window.openExamoraBannerLink = (url) => { if (url && /^https?:\/\//i.test(url)) window.open(url, "_blank", "noopener"); };
+    window.setExamoraBanner = (index) => {
+      const total = state.banners.length;
+      if (!total) return;
+      examoraBannerIndex = (index + total) % total;
+      const track = document.getElementById("examora-banner-track");
+      if (track) track.style.transform = `translateX(-${examoraBannerIndex * 100}%)`;
+      document.querySelectorAll("#examora-banner-dots button").forEach((dot, i) => {
+        dot.className = `h-2.5 rounded-full ${i === examoraBannerIndex ? "w-7 bg-[#2563EB]" : "w-2.5 bg-slate-300"}`;
+      });
+    };
+    function startExamoraBannerRotation() {
+      if (examoraBannerTimer) clearInterval(examoraBannerTimer);
+      if (state.route === "dashboard" && state.banners.length > 1) examoraBannerTimer = setInterval(() => window.setExamoraBanner(examoraBannerIndex + 1), 5000);
     }
 
     function renderStudentProfile(vp) {
@@ -1692,7 +1731,12 @@
       vp.innerHTML = `
         <div>
           <h1 class="text-2xl font-extrabold">My Student Profile</h1>
-          <p class="text-xs text-[#64748B]">Team EXAMORA-managed fields (Student ID, Role, Account Status, Roll Number) are locked.</p>
+          <p class="text-xs text-[#64748B]">Your personal and academic information is available here.</p>
+          <div class="flex flex-wrap gap-2 mt-3">
+            <button type="button" onclick="navigateStudent('exams')" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-extrabold">My Exams</button>
+            <button type="button" onclick="navigateStudent('timetable')" class="px-4 py-2 rounded-xl bg-[#172B59] text-white text-xs font-extrabold">Timetable</button>
+            <button type="button" onclick="navigateStudent('results')" class="px-4 py-2 rounded-xl bg-[#16A36A] text-white text-xs font-extrabold">My Results</button>
+          </div>
         </div>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -1701,6 +1745,10 @@
             <h2 class="font-extrabold text-lg">${escapeHtml(displayName)}</h2>
             <div class="text-xs font-mono text-[#2563EB] font-bold">${escapeHtml(p.studentId || "ID Pending")}</div>
             <div>${statusBadge(p.status || "Active")}</div>
+            <div class="grid grid-cols-2 gap-2 text-left pt-2">
+              <div class="rounded-xl bg-[#F4F7FC] dark:bg-slate-900 p-3"><div class="text-[10px] text-[#64748B]">Class</div><div class="font-extrabold">${escapeHtml(p.className || "-")}</div></div>
+              <div class="rounded-xl bg-[#F4F7FC] dark:bg-slate-900 p-3"><div class="text-[10px] text-[#64748B]">Roll Number</div><div class="font-extrabold">${escapeHtml(p.rollNumber || "-")}</div></div>
+            </div>
             <div class="pt-2">
               <label class="px-4 py-2 rounded-xl bg-[#F4F7FC] dark:bg-slate-800 text-xs font-bold cursor-pointer inline-block">
                 Change Photo
@@ -2211,6 +2259,7 @@
 
       state.activeExam = exam;
       state.activeAttemptId = attemptId;
+      state.securityWarningCount = Number(attempt?.suspiciousFlags || 0);
       state.activeQuestions = fetchedQs;
       state.currentQIndex = 0;
       state.answers = attempt?.answers || {};
@@ -2235,6 +2284,7 @@
       }, 1000);
 
       navigateStudent("live-exam");
+      startExamSecurityMonitor();
       } catch (err) {
         showToast(classifyStudentFirebaseError(err), "danger");
       } finally {
@@ -2247,6 +2297,57 @@
         hideStudentLoader(true);
       }
     };
+
+    // Exam-only security monitoring: starts with a live attempt and is removed immediately on submission.
+    function stopExamSecurityMonitor() {
+      state.securityListeners.forEach(({ type, fn, target }) => target.removeEventListener(type, fn, true));
+      state.securityListeners = [];
+      state.securityMonitorActive = false;
+      state.securityEventTimes = {};
+      state.securityWarningCount = 0;
+      state.securityHold = false;
+    }
+    async function recordExamSecurityEvent(eventType, detail = "") {
+      if (!state.securityMonitorActive || !state.activeAttemptId || state.isSubmittingExam || state.securityHold) return;
+      const now = Date.now();
+      const last = state.securityEventTimes[eventType] || 0;
+      if (now - last < 4500) return;
+      state.securityEventTimes[eventType] = now;
+      state.securityWarningCount += 1;
+      const entry = { type: eventType, detail: String(detail).slice(0,120), at: now };
+      try {
+        await updateDoc(doc(db, "exam_attempts", state.activeAttemptId), {
+          securityEvents: arrayUnion(entry),
+          suspiciousFlags: increment(1),
+          securityStatus: state.securityWarningCount >= 5 ? "Review Required" : "Monitoring"
+        });
+      } catch (err) { console.warn("Exam security log could not be saved:", err?.message || err); }
+      if (state.securityWarningCount >= 5) {
+        state.securityHold = true;
+        const vp = document.getElementById("student-viewport");
+        if (vp) vp.insertAdjacentHTML("afterbegin", `<div id="exam-security-hold" class="fixed inset-0 z-[100] bg-slate-950/90 flex items-center justify-center p-5"><div class="max-w-md w-full bg-white dark:bg-[#101B32] rounded-2xl p-6 text-center space-y-3 shadow-2xl"><div class="text-3xl">🛡️</div><h2 class="text-xl font-black">Exam Paused for Security Review</h2><p class="text-sm text-slate-500">Multiple browser-focus or interaction events were recorded. Your answers have been saved. Please contact Team EXAMORA for review.</p><p class="text-xs text-amber-600 font-bold">This is a temporary exam hold, not a permanent account ban.</p><button type="button" onclick="document.getElementById('exam-security-hold')?.remove(); navigateStudent('help')" class="mt-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-extrabold">Contact Support / Appeal</button></div></div>`);
+      } else {
+        showToast(`Exam security notice (${state.securityWarningCount}/5): ${eventType.replaceAll('_',' ')} recorded.`, "warning");
+      }
+    }
+    function startExamSecurityMonitor() {
+      stopExamSecurityMonitor();
+      if (!state.activeExam || !state.activeAttemptId) return;
+      state.securityMonitorActive = true;
+      const add = (target, type, fn) => { target.addEventListener(type, fn, true); state.securityListeners.push({ target, type, fn }); };
+      add(document, "visibilitychange", () => { if (document.visibilityState === "hidden") recordExamSecurityEvent("PAGE_HIDDEN", "Exam page became hidden"); });
+      add(window, "blur", () => recordExamSecurityEvent("WINDOW_BLUR", "Exam window lost focus"));
+      add(document, "contextmenu", (e) => { e.preventDefault(); recordExamSecurityEvent("RIGHT_CLICK", "Context menu attempt"); });
+      add(document, "copy", (e) => { e.preventDefault(); recordExamSecurityEvent("COPY_ATTEMPT", "Copy action during exam"); });
+      add(document, "cut", (e) => { e.preventDefault(); recordExamSecurityEvent("CUT_ATTEMPT", "Cut action during exam"); });
+      add(document, "paste", (e) => { e.preventDefault(); recordExamSecurityEvent("PASTE_ATTEMPT", "Paste action during exam"); });
+      add(document, "keydown", (e) => {
+        const k = String(e.key || "").toLowerCase();
+        if ((e.ctrlKey || e.metaKey) && ["c","v","x","u","s","p"].includes(k)) { e.preventDefault(); recordExamSecurityEvent("RESTRICTED_SHORTCUT", `Shortcut ${k}`); }
+        if (k === "f12") { e.preventDefault(); recordExamSecurityEvent("DEVTOOLS_SHORTCUT", "F12 key pressed"); }
+      });
+      add(document, "fullscreenchange", () => { if (!document.fullscreenElement) recordExamSecurityEvent("FULLSCREEN_EXIT", "Fullscreen exited"); });
+    }
 
     function renderLiveExamInterface(vp) {
       if (!state.activeExam || !state.activeQuestions.length) return navigateStudent("exams");
@@ -2443,11 +2544,13 @@
       if (!exam || !attemptId) return;
 
       state.isSubmittingExam = true;
+      stopExamSecurityMonitor();
       showStudentLoader("Submitting your examination...", "Calculating your result and saving response record...");
       try {
         // Guard against duplicate submission if attempt was already submitted
         const existingAttemptSnap = await getDoc(doc(db, "exam_attempts", attemptId));
         if (existingAttemptSnap.exists() && existingAttemptSnap.data().status === "Submitted") {
+          stopExamSecurityMonitor();
           state.activeExam = null;
           state.activeAttemptId = null;
           navigateStudent("exam-submitted");
