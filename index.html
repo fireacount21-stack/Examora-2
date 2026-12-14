@@ -1113,11 +1113,43 @@
       state.unsubscribers = [];
     }
 
+    // Small, non-blocking indicator for live Firestore updates.
+    let realtimeSyncTimer = null;
+    function showRealtimeSyncIndicator() {
+      let indicator = document.getElementById("examora-realtime-sync");
+      if (!indicator) {
+        indicator = document.createElement("div");
+        indicator.id = "examora-realtime-sync";
+        indicator.setAttribute("role", "status");
+        indicator.setAttribute("aria-live", "polite");
+        indicator.innerHTML = '<span class="examora-sync-dot"></span><span>Updating latest information…</span>';
+        indicator.style.cssText = "position:fixed;top:0;left:50%;transform:translateX(-50%) translateY(-110%);z-index:99999;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:0 0 12px 12px;background:#172B59;color:#fff;font:600 12px/1.2 system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.18);opacity:0;transition:transform .18s ease,opacity .18s ease;pointer-events:none;";
+        const dot = document.createElement("style");
+        dot.textContent = "#examora-realtime-sync .examora-sync-dot{width:7px;height:7px;border-radius:50%;background:#60A5FA;box-shadow:0 0 0 3px rgba(96,165,250,.2);animation:examoraSyncPulse .8s ease-in-out infinite alternate}@keyframes examoraSyncPulse{to{opacity:.35;transform:scale(.75)}}";
+        document.head.appendChild(dot);
+        document.body.appendChild(indicator);
+      }
+      indicator.style.transform = "translateX(-50%) translateY(0)";
+      indicator.style.opacity = "1";
+      if (realtimeSyncTimer) clearTimeout(realtimeSyncTimer);
+      realtimeSyncTimer = setTimeout(() => {
+        indicator.style.transform = "translateX(-50%) translateY(-110%)";
+        indicator.style.opacity = "0";
+      }, 650);
+    }
+
     function safeOnSnapshot(refOrQuery, onData, label) {
       try {
         const unsub = onSnapshot(
           refOrQuery,
-          (snap) => onData(snap),
+          (snap) => {
+            showRealtimeSyncIndicator();
+            try {
+              onData(snap);
+            } catch (callbackError) {
+              console.warn(`Firestore listener callback (${label}) notice:`, callbackError);
+            }
+          },
           (err) => console.warn(`Firestore listener (${label}) notice:`, err.message)
         );
         state.unsubscribers.push(unsub);
@@ -1320,7 +1352,9 @@
             state.profileComplete = false;
             clearAllListeners();
             openProfileCompletionGate(state.user, updated);
+            return;
           }
+          if (["profile", "dashboard"].includes(state.route)) renderStudentRoute();
         }, "users");
       }
 
@@ -1385,6 +1419,7 @@
 
       safeOnSnapshot(collection(db, "topics"), (snap) => {
         state.topics = snap.docs.map((d) => ({ id: d.id, ...d.data() })).filter((t) => t.status !== "Inactive");
+        if (state.route === "subjects") renderStudentRoute();
       }, "topics");
 
       // Study materials are queried by the student's own registered class.
@@ -1769,6 +1804,10 @@
     function renderStudentProfile(vp) {
       const p = state.profile || {};
       const displayName = getGmailAccountName(state.user, p);
+      const achievement = evaluateStudentAchievementMetrics(state.results);
+      const avatarTier = achievement.rankName || "Bronze";
+      const avatarTierClass = avatarTier.toLowerCase();
+      const avatarMedal = avatarTier === "Diamond" ? "💎" : avatarTier === "Gold" ? "🏅" : avatarTier === "Silver" ? "🥈" : "🥉";
       vp.innerHTML = `
         <div>
           <h1 class="text-2xl font-extrabold">My Student Profile</h1>
@@ -1782,7 +1821,23 @@
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="bg-white dark:bg-[#101B32] border border-[#E2E8F0] dark:border-slate-800 rounded-2xl p-6 text-center space-y-3">
-            <img src="${p.photoURL || state.user?.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=2563EB&color=fff`}" class="w-24 h-24 rounded-full mx-auto object-cover border-4 border-[#2563EB]/20" />
+            <style>
+              @keyframes examoraAvatarGlow { 0%,100% { filter: drop-shadow(0 0 3px var(--medal-glow)); transform: scale(1); } 50% { filter: drop-shadow(0 0 11px var(--medal-glow)); transform: scale(1.045); } }
+              @keyframes examoraAvatarShine { 0% { opacity:.45; transform:rotate(0deg) scale(.88); } 50% { opacity:1; transform:rotate(18deg) scale(1.12); } 100% { opacity:.45; transform:rotate(0deg) scale(.88); } }
+              .examora-avatar-frame { position:relative; width:112px; height:112px; margin:0 auto; display:grid; place-items:center; border-radius:9999px; padding:5px; background:conic-gradient(from 0deg,var(--medal-color),#fff,var(--medal-color),transparent,var(--medal-color)); animation:examoraAvatarGlow 2.4s ease-in-out infinite; }
+              .examora-avatar-frame img { width:100%; height:100%; border-radius:9999px; object-fit:cover; border:3px solid white; }
+              .examora-avatar-corner { position:absolute; z-index:2; font-size:19px; line-height:1; animation:examoraAvatarShine 1.7s ease-in-out infinite; text-shadow:0 0 7px var(--medal-glow),0 0 13px var(--medal-glow); }
+              .examora-avatar-corner.tl { top:-3px; left:1px; } .examora-avatar-corner.tr { top:-3px; right:1px; animation-delay:.35s; }
+              .examora-avatar-corner.bl { bottom:-3px; left:1px; animation-delay:.7s; } .examora-avatar-corner.br { bottom:-3px; right:1px; animation-delay:1.05s; }
+              .examora-level-pill { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--medal-color); color:var(--medal-color); background:color-mix(in srgb,var(--medal-color) 10%,transparent); border-radius:999px; padding:5px 12px; font-size:11px; font-weight:900; box-shadow:0 0 12px color-mix(in srgb,var(--medal-color) 25%,transparent); }
+            </style>
+            <div class="examora-avatar-frame" style="--medal-color:${achievement.rankColor};--medal-glow:${achievement.rankColor}">
+              <img src="${p.photoURL || state.user?.photoURL || `https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=2563EB&color=fff`}" alt="${escapeHtml(displayName)} profile photo" />
+              <span class="examora-avatar-corner tl">${avatarMedal}</span><span class="examora-avatar-corner tr">✨</span>
+              <span class="examora-avatar-corner bl">✨</span><span class="examora-avatar-corner br">${avatarMedal}</span>
+            </div>
+            <div class="pt-1"><span class="examora-level-pill" style="--medal-color:${achievement.rankColor}">${avatarMedal} LEVEL ${achievement.levelNumber} · ${escapeHtml(avatarTier.toUpperCase())}</span></div>
+            <div class="text-[11px] text-[#64748B] font-semibold">${achievement.totalCompletedExams} exams completed · ${achievement.avgPct}% average</div>
             <h2 class="font-extrabold text-lg">${escapeHtml(displayName)}</h2>
             <div class="text-xs font-mono text-[#2563EB] font-bold">${escapeHtml(p.studentId || "ID Pending")}</div>
             <div>${statusBadge(p.status || "Active")}</div>
