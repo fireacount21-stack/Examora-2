@@ -840,17 +840,27 @@
       appeal.id = "suspended-appeal-panel";
       appeal.className = "w-full mt-3 text-left rounded-2xl border border-amber-300 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-900 p-4 space-y-3";
       appeal.innerHTML = `
-        <div class="font-extrabold text-sm">Account Suspension Review</div>
-        <p class="text-xs text-slate-600 dark:text-slate-300">अपना Review Request भेजें। आपकी Suspension Reason और Date भी Ticket के साथ Support Executive को दिखाई जाएगी।</p>
-        <label class="block text-xs font-bold">अपनी अपील / Explain why your account should be reviewed
-          <textarea id="suspension-appeal-description" rows="4" maxlength="3000" minlength="10" required class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-xs" placeholder="अपनी बात साफ-साफ लिखें..."></textarea>
-        </label>
-        <button id="suspension-appeal-submit" type="button" onclick="window.examoraSubmitSuspensionAppeal()" class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white p-3 text-xs font-extrabold">Submit Review Request</button>
-        <div id="suspension-appeal-result" class="hidden rounded-xl p-3 text-xs"></div>
-        <button type="button" onclick="document.getElementById('suspended-ticket-tracker')?.classList.toggle('hidden')" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 p-2.5 text-xs font-extrabold">Need Help Center · Track Ticket</button>
-        <div id="suspended-ticket-tracker" class="hidden space-y-2">
-          <input id="suspended-ticket-id" value="${escapeHtml(localStorage.getItem('examora_suspension_ticket') || '')}" placeholder="अपना Ticket ID डालें" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-xs" />
-          <button type="button" onclick="window.examoraTrackSuspensionTicket()" class="w-full rounded-xl bg-emerald-600 text-white p-2.5 text-xs font-extrabold">Track Ticket</button>
+        <div class="font-extrabold text-sm">Need Help Center</div>
+        <p class="text-xs text-slate-600 dark:text-slate-300">अपनी suspended ID के लिए सहायता पाने हेतु नीचे विकल्प चुनें। Review form अपने-आप खुला नहीं रहेगा।</p>
+        <button type="button" onclick="document.getElementById('suspended-help-options')?.classList.toggle('hidden')" class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white p-3 text-xs font-extrabold">Need Help Center खोलें</button>
+        <div id="suspended-help-options" class="hidden space-y-2">
+          <button type="button" onclick="document.getElementById('suspended-review-panel')?.classList.toggle('hidden');document.getElementById('suspended-ticket-tracker')?.classList.add('hidden')" class="w-full text-left rounded-xl border border-blue-300 dark:border-blue-800 p-3 text-xs font-extrabold">📝 Account Suspension Review Request</button>
+          <button type="button" onclick="document.getElementById('suspended-ticket-tracker')?.classList.toggle('hidden');document.getElementById('suspended-review-panel')?.classList.add('hidden')" class="w-full text-left rounded-xl border border-emerald-300 dark:border-emerald-800 p-3 text-xs font-extrabold">🔎 Track My Review Request</button>
+        </div>
+        <div id="suspended-review-panel" class="hidden space-y-2 rounded-xl bg-white dark:bg-slate-900 p-3">
+          <div class="font-bold text-xs">Account Suspension Review</div>
+          <p class="text-[11px] text-slate-600 dark:text-slate-300">अपनी बात स्पष्ट लिखें। Submit करने पर आपकी unique Request ID बनेगी।</p>
+          <label class="block text-xs font-bold">अपनी अपील / Explain why your account should be reviewed
+            <textarea id="suspension-appeal-description" rows="4" maxlength="3000" minlength="10" class="mt-1 w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-xs" placeholder="अपनी बात साफ-साफ लिखें..."></textarea>
+          </label>
+          <button id="suspension-appeal-submit" type="button" onclick="window.examoraSubmitSuspensionAppeal()" class="w-full rounded-xl bg-blue-600 hover:bg-blue-700 text-white p-3 text-xs font-extrabold">Submit Review Request</button>
+          <div id="suspension-appeal-result" class="hidden rounded-xl p-3 text-xs"></div>
+        </div>
+        <div id="suspended-ticket-tracker" class="hidden space-y-2 rounded-xl bg-white dark:bg-slate-900 p-3">
+          <div class="font-bold text-xs">Track Your Review Request</div>
+          <p class="text-[11px] text-slate-600 dark:text-slate-300">अपनी Request ID डालकर Pending, In Progress, Closed status और Team EXAMORA का Review/Reply देखें।</p>
+          <input id="suspended-ticket-id" value="${escapeHtml(localStorage.getItem('examora_suspension_ticket') || '')}" placeholder="अपना Request / Ticket ID डालें" class="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-3 text-xs" />
+          <button type="button" onclick="window.examoraTrackSuspensionTicket()" class="w-full rounded-xl bg-emerald-600 text-white p-2.5 text-xs font-extrabold">Track Request</button>
           <div id="suspended-ticket-track-result" class="text-xs"></div>
         </div>
       `;
@@ -3930,53 +3940,97 @@
         }
       };
       window.examoraSubmitSuspensionAppeal = async () => {
-        if (!state.user || !state.profile) return;
         const descriptionEl = document.getElementById("suspension-appeal-description");
         const result = document.getElementById("suspension-appeal-result");
         const btn = document.getElementById("suspension-appeal-submit");
-        const description = String(descriptionEl?.value || "").trim();
-        if (description.length < 10) {
-          if (result) { result.className = "rounded-xl p-3 text-xs bg-amber-100 text-amber-900"; result.textContent = "कृपया Review Request कम-से-कम 10 अक्षरों में लिखें।"; }
+        const showResult = (message, type = "error") => {
+          if (!result) { alert(message); return; }
+          result.classList.remove("hidden");
+          result.className = "rounded-xl p-3 text-xs " + (type === "success"
+            ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+            : "bg-red-100 text-red-900 dark:bg-red-950/40 dark:text-red-200");
+          result.textContent = message;
+        };
+
+        const signedInUser = state.user || auth.currentUser;
+        if (!signedInUser) {
+          showResult("आपका Login Session नहीं मिला। कृपया Google से दोबारा Login करें।");
           return;
         }
-        if (btn) { btn.disabled = true; btn.textContent = "Submitting Review..."; }
+        const description = String(descriptionEl?.value || "").trim();
+        if (description.length < 10) {
+          showResult("कृपया Review Request कम-से-कम 10 अक्षरों में लिखें।", "error");
+          descriptionEl?.focus();
+          return;
+        }
+        if (!navigator.onLine) {
+          showResult("Internet Connection उपलब्ध नहीं है। इंटरनेट चालू करके दोबारा Submit करें।");
+          return;
+        }
+
+        if (btn) { btn.disabled = true; btn.textContent = "Submitting..."; }
+        if (result) { result.classList.remove("hidden"); result.className = "rounded-xl p-3 text-xs bg-blue-100 text-blue-900"; result.textContent = "आपकी Review Request सुरक्षित रूप से जमा की जा रही है..."; }
+
         try {
-          const profile = state.profile;
-          const rawDate = profile.suspendedAt;
+          let profile = state.profile || {};
+          if (!profile.uid && signedInUser.uid) {
+            try {
+              const profileSnap = await getDoc(doc(db, "users", signedInUser.uid));
+              if (profileSnap.exists()) profile = profileSnap.data() || {};
+            } catch (profileErr) {
+              console.warn("Appeal profile read warning:", profileErr);
+            }
+          }
+
+          const rawDate = profile.suspendedAt || null;
           let suspensionDateText = "Not recorded";
           try {
             const d = rawDate?.toDate ? rawDate.toDate() : rawDate ? new Date(rawDate) : null;
             if (d && !Number.isNaN(d.getTime())) suspensionDateText = d.toISOString();
           } catch (_) {}
+
           const ticketNo = "EXM-REV-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2, 7).toUpperCase();
-          await addDoc(collection(db, "support_tickets"), {
-            ticketType: "ACCOUNT_SUSPENSION_APPEAL", ticketNo,
-            category: "Account Suspension Appeal", subject: "Account Suspension Review",
+          const ticketData = {
+            ticketType: "ACCOUNT_SUSPENSION_APPEAL",
+            ticketNo,
+            category: "Account Suspension Appeal",
+            subject: "Account Suspension Review",
             description,
             suspensionReason: String(profile.suspensionReason || "Reason not provided"),
             suspensionDateText,
-            suspendedAt: rawDate || null,
+            suspendedAt: rawDate,
             isSuspensionAppeal: true,
-            priority: "High", status: "Open",
-            studentUid: state.user.uid, studentId: profile.studentId || state.user.uid,
-            studentName: profile.name || profile.fullName || getGmailAccountName(state.user, profile),
-            studentEmail: state.user.email || "", studentClass: profile.className || "",
-            className: profile.className || "", studentRollNumber: profile.rollNumber || "",
-            language: "hi", source: "suspended_account_gate",
-            createdAt: serverTimestamp(), updatedAt: serverTimestamp()
-          });
+            priority: "High",
+            status: "Open",
+            studentUid: signedInUser.uid,
+            studentId: profile.studentId || signedInUser.uid,
+            studentName: profile.name || profile.fullName || getGmailAccountName(signedInUser, profile),
+            studentEmail: signedInUser.email || "",
+            studentClass: profile.className || "",
+            className: profile.className || "",
+            studentRollNumber: profile.rollNumber || "",
+            language: "hi",
+            source: "suspended_account_gate",
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+          };
+
+          const createdTicket = await addDoc(collection(db, "support_tickets"), ticketData);
+          // Persist only after Firestore confirms that the ticket document was created.
           localStorage.setItem("examora_suspension_ticket", ticketNo);
+          localStorage.setItem("examora_suspension_ticket_doc", createdTicket.id);
           const ticketInput = document.getElementById("suspended-ticket-id");
           if (ticketInput) ticketInput.value = ticketNo;
-          if (result) {
-            result.className = "rounded-xl p-3 text-xs bg-emerald-100 text-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200";
-            result.innerHTML = `<strong>आपकी Review Request सफलतापूर्वक दर्ज हो गई है।</strong><br/>Ticket ID: <strong>${escapeHtml(ticketNo)}</strong><br/>EXAMORA Support Executive आपके मामले की जाँच करेंगे। इस Ticket ID को संभालकर रखें।`;
-          }
           if (descriptionEl) descriptionEl.value = "";
-          if (btn) btn.textContent = "Review Request Submitted";
+          showResult("आपकी Review Request सफलतापूर्वक दर्ज हो गई है। Ticket ID: " + ticketNo + " — इसे सुरक्षित रखें। अब Track My Review Request से स्थिति देख सकते हैं।", "success");
+          const tracker = document.getElementById("suspended-ticket-tracker");
+          if (tracker) tracker.classList.remove("hidden");
         } catch (err) {
           console.error("Suspension appeal ticket error:", err);
-          if (result) { result.className = "rounded-xl p-3 text-xs bg-red-100 text-red-900"; result.textContent = "Review Request जमा नहीं हो सकी। Internet Connection और Firestore Rules जाँचें, फिर दोबारा कोशिश करें।"; }
+          const code = err?.code ? " (" + err.code + ")" : "";
+          const detail = err?.message ? " " + err.message : "";
+          showResult("Review Request जमा नहीं हो सकी" + code + "." + detail + " कृपया दोबारा कोशिश करें।");
+        } finally {
           if (btn) { btn.disabled = false; btn.textContent = "Submit Review Request"; }
         }
       };
@@ -3989,8 +4043,11 @@
           const snap = await getDocs(query(collection(db, "support_tickets"), where("ticketNo", "==", ticketNo), where("studentUid", "==", state.user.uid)));
           if (snap.empty) { if (result) result.textContent = "यह Ticket ID आपके account में नहीं मिली।"; return; }
           const t = snap.docs[0].data();
-          const reply = t.adminReply || t.resolutionNote || t.remarks || "Support Executive का reply अभी उपलब्ध नहीं है।";
-          if (result) result.innerHTML = `<div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3 space-y-1"><div><strong>Status:</strong> ${escapeHtml(t.status || "Open")}</div><div><strong>Reply:</strong> ${escapeHtml(reply)}</div></div>`;
+          const rawStatus = String(t.status || "Open");
+          const statusLabel = ({Open:"Pending / नई Request", "In Progress":"In Progress / जाँच जारी", Pending:"Pending / प्रतीक्षा में", Resolved:"Resolved / Review पूरा", Closed:"Closed / Request बंद"})[rawStatus] || rawStatus;
+          const reply = t.adminReply || (Array.isArray(t.chatHistory) ? [...t.chatHistory].reverse().find(m => m.who === "admin" || m.who === "support")?.text : "") || "Team EXAMORA का Review/Reply अभी उपलब्ध नहीं है।";
+          const remarks = t.resolutionNote || t.remarks || t.reviewRemarks || "अभी कोई अतिरिक्त Remark नहीं दिया गया है।";
+          if (result) result.innerHTML = `<div class="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-3 space-y-2"><div class="font-extrabold">Request ID: ${escapeHtml(t.ticketNo || ticketNo)}</div><div><strong>Status:</strong> ${escapeHtml(statusLabel)}</div><div><strong>Category:</strong> ${escapeHtml(t.category || "Account Suspension Review")}</div><div><strong>Team EXAMORA Review / Reply:</strong><p class="mt-1 whitespace-pre-wrap">${escapeHtml(reply)}</p></div><div><strong>Remarks:</strong><p class="mt-1 whitespace-pre-wrap">${escapeHtml(remarks)}</p></div></div>`;
         } catch (err) { if (result) result.textContent = "Ticket Status अभी नहीं मिल सका। थोड़ी देर बाद प्रयास करें।"; }
       };
       window.examoraSupportTrackTicket = async () => {
